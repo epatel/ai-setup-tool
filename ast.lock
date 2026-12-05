@@ -1,8 +1,8 @@
 {
   "sources": {
     "agent-skills": {
-      "commit": "6799e3dc4d3e59dbb08eabab458ecc9c2278a406",
-      "label": "v2026.11.22",
+      "commit": "a9c4ae7e568951e04005ea3e4cf0e50953d7494a",
+      "label": "v2026.12.05",
       "ref": "latest-tag",
       "repo": "https://github.com/epatel/agent-skills.git"
     },
