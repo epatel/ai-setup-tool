@@ -213,93 +213,120 @@ def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
     Returns (actions, blocked): what was done as (verb, tool id) pairs, and what was left
     alone as (tool id, reason) pairs because it would overwrite local changes.
     """
-    actions: list[tuple[str, str]] = []
-    blocked: list[tuple[str, str]] = []
-    tools: dict[str, dict] = {}
-
-    # Check every path before touching anything: the plan's come from source repos, the
-    # lock's from a committed file someone may have edited.
-    for tool_id, entry in lock.tools.items():
-        check_inside(root, entry["dest"], f"{tool_id} in {LOCK_FILE}")
-    for tool_id, tool in plan.tools.items():
-        check_inside(root, tool.dest, tool_id)
-
-    for tool_id, entry in lock.tools.items():
-        wanted = plan.tools.get(tool_id)
-        if wanted and wanted.dest == entry["dest"]:
-            continue
-        state = installed_state(root, entry)
-        if state == "modified" and not force:
-            blocked.append((tool_id, f"not removed: {entry['dest']} has local changes"))
-            tools[tool_id] = entry
-            continue
-        _remove(root, root / entry["dest"])
-        actions.append(("removed", tool_id))
-
+    run = _Applier(plan, root, lock, force)
+    run.check_paths()
+    run.remove_unwanted()
     with tempfile.TemporaryDirectory(prefix="ast-") as tmp:
         for number, (tool_id, tool) in enumerate(plan.tools.items()):
-            entry = lock.tools.get(tool_id)
-            if entry and entry["dest"] != tool.dest:
-                if tool_id in tools:  # removal of the old location was blocked above
-                    continue
-                entry = None
-            dest, tree, src = root / tool.dest, plan.trees[tool_id], plan.sources[tool.source]
-            if entry:
-                state = installed_state(root, entry)
-                if entry["tree"] == tree and state == "ok":
-                    tools[tool_id] = entry
-                    continue
-                if state == "modified" and not force:
-                    if entry["tree"] == tree:
-                        actions.append(("modified", tool_id))
-                    else:
-                        blocked.append((tool_id, f"not updated: {tool.dest} has local changes"))
-                    tools[tool_id] = entry
-                    continue
-                verb = "updated" if entry["tree"] != tree else "restored"
-            else:
-                verb = "installed"
-            staged = src.repo.export(src.commit, tool.path, Path(tmp) / str(number))
-            content = tree_hash(staged)
-            if not entry and os.path.lexists(dest) and not force:
-                if tree_hash(dest) != content:
-                    blocked.append((tool_id, f"not installed: {tool.dest} exists and ast does not manage it"))
-                    continue
-                verb = "adopted"  # already there with identical content
-            else:
-                _remove(root, dest)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(staged, dest)
-            tools[tool_id] = {
-                "path": tool.path, "dest": tool.dest, "commit": src.commit,
-                "tree": tree, "hash": content,
-            }  # fmt: skip
-            actions.append((verb, tool_id))
-
-    # Cards: record each one's index line (from the source's index, else the card's first
-    # paragraph), then rewrite the ast block in CARDS.md so agents can find the cards.
-    triggers: dict[str, dict[str, str]] = {}
-    cards = []
-    for tool_id, entry in tools.items():
-        if Tool.from_id(tool_id).kind != "card" or not (root / entry["dest"]).exists():
-            continue
-        tool = plan.tools.get(tool_id)
-        if tool and entry["tree"] == plan.trees[tool_id]:  # not a blocked, older copy
-            src = plan.sources[tool.source]
-            if src.name not in triggers:
-                texts = [src.repo.read(src.commit, name) for name in SOURCE_INDEX_FILES]
-                triggers[src.name] = source_triggers([t for t in texts if t])
-            entry["trigger"] = triggers[src.name].get(tool.name) or summary(root / entry["dest"])
-        name = Tool.from_id(tool_id).name
-        cards.append((name, entry["dest"], entry.get("trigger") or summary(root / entry["dest"])))
-    actions += write_index(root, cards)
-
+            run.install(tool_id, tool, Path(tmp) / str(number))
+    run.actions += run.index_cards()
     lock.org = plan.org
     lock.sources = {
         s.name: {"repo": s.spec, "ref": s.ref, "commit": s.commit, "label": s.label} for s in plan.sources.values()
     }
-    lock.tools = tools
-    return actions, blocked
+    lock.tools = run.tools
+    return run.actions, run.blocked
+
+
+class _Applier:
+    """One run of `apply`: what it did, what it left alone, and the lock entries it keeps."""
+
+    def __init__(self, plan: Plan, root: Path, lock: Lock, force: bool):
+        self.plan, self.root, self.lock, self.force = plan, root, lock, force
+        self.actions: list[tuple[str, str]] = []
+        self.blocked: list[tuple[str, str]] = []
+        self.tools: dict[str, dict] = {}
+
+    def check_paths(self) -> None:
+        """Check every path before touching anything: the plan's come from source repos, the
+        lock's from a committed file someone may have edited."""
+        for tool_id, entry in self.lock.tools.items():
+            check_inside(self.root, entry["dest"], f"{tool_id} in {LOCK_FILE}")
+        for tool_id, tool in self.plan.tools.items():
+            check_inside(self.root, tool.dest, tool_id)
+
+    def remove_unwanted(self) -> None:
+        """Remove each locked tool that the plan no longer has at that path, unless edited."""
+        for tool_id, entry in self.lock.tools.items():
+            wanted = self.plan.tools.get(tool_id)
+            if wanted and wanted.dest == entry["dest"]:
+                continue
+            if installed_state(self.root, entry) == "modified" and not self.force:
+                self.blocked.append((tool_id, f"not removed: {entry['dest']} has local changes"))
+                self.tools[tool_id] = entry
+                continue
+            _remove(self.root, self.root / entry["dest"])
+            self.actions.append(("removed", tool_id))
+
+    def install(self, tool_id: str, tool: Tool, staging: Path) -> None:
+        """Install, update, restore or adopt one tool of the plan, or leave it as it is."""
+        entry = self.lock.tools.get(tool_id)
+        if entry and entry["dest"] != tool.dest:
+            if tool_id in self.tools:  # removal of the old location was blocked
+                return
+            entry = None
+        verb = self._change_for(tool_id, tool, entry) if entry else "installed"
+        if verb:
+            self._place(tool_id, tool, entry, verb, staging)
+
+    def _change_for(self, tool_id: str, tool: Tool, entry: dict) -> str | None:
+        """For an installed tool: 'updated' or 'restored', or None to keep it (recorded here)."""
+        tree = self.plan.trees[tool_id]
+        state = installed_state(self.root, entry)
+        if entry["tree"] == tree and state == "ok":
+            self.tools[tool_id] = entry
+            return None
+        if state == "modified" and not self.force:
+            if entry["tree"] == tree:
+                self.actions.append(("modified", tool_id))
+            else:
+                self.blocked.append((tool_id, f"not updated: {tool.dest} has local changes"))
+            self.tools[tool_id] = entry
+            return None
+        return "updated" if entry["tree"] != tree else "restored"
+
+    def _place(self, tool_id: str, tool: Tool, entry: dict | None, verb: str, staging: Path) -> None:
+        """Export the tool from its source and move it into place; adopt an identical copy."""
+        src, dest = self.plan.sources[tool.source], self.root / tool.dest
+        staged = src.repo.export(src.commit, tool.path, staging)
+        content = tree_hash(staged)
+        unmanaged_copy = not entry and os.path.lexists(dest)  # a file ast did not install
+        if unmanaged_copy and not self.force:
+            if tree_hash(dest) != content:
+                self.blocked.append((tool_id, f"not installed: {tool.dest} exists and ast does not manage it"))
+                return
+            verb = "adopted"  # already there with identical content
+        else:
+            _remove(self.root, dest)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(staged, dest)
+        self.tools[tool_id] = {
+            "path": tool.path, "dest": tool.dest, "commit": src.commit,
+            "tree": self.plan.trees[tool_id], "hash": content,
+        }  # fmt: skip
+        self.actions.append((verb, tool_id))
+
+    def index_cards(self) -> list[tuple[str, str]]:
+        """Record each card's index line, then rewrite the ast block in CARDS.md."""
+        triggers: dict[str, dict[str, str]] = {}
+        cards = [
+            self._card_line(tool_id, entry, triggers)
+            for tool_id, entry in self.tools.items()
+            if Tool.from_id(tool_id).kind == "card" and (self.root / entry["dest"]).exists()
+        ]
+        return write_index(self.root, cards)
+
+    def _card_line(self, tool_id: str, entry: dict, triggers: dict) -> tuple[str, str, str]:
+        """(name, path, trigger). The trigger comes from the source's index, else the card's
+        first paragraph. A blocked, older copy keeps the trigger it has."""
+        tool = self.plan.tools.get(tool_id)
+        if tool and entry["tree"] == self.plan.trees[tool_id]:
+            src = self.plan.sources[tool.source]
+            if src.name not in triggers:
+                texts = [src.repo.read(src.commit, name) for name in SOURCE_INDEX_FILES]
+                triggers[src.name] = source_triggers([t for t in texts if t])
+            entry["trigger"] = triggers[src.name].get(tool.name) or summary(self.root / entry["dest"])
+        return Tool.from_id(tool_id).name, entry["dest"], entry.get("trigger") or summary(self.root / entry["dest"])
 
 
 def pending(plan: Plan, lock: Lock) -> list[tuple[str, str]]:

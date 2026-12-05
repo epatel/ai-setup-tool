@@ -44,7 +44,9 @@ pinned to a commit, the catalog of every tool those sources offer, and the wante
 commits unless `refresh` says otherwise, so only `ast update` moves a source.
 
 `apply` compares the plan with the lock and the files on disk, copies or removes files, and
-rewrites the lock in memory.
+rewrites the lock in memory. One run is an `_Applier`, in this order: `check_paths` (every
+path, before any write), `remove_unwanted`, `install` for each tool (which decides between
+keep, update, restore, adopt and blocked), then `index_cards`.
 
 ## Org flow
 
