@@ -442,65 +442,95 @@ def cmd_update(args) -> int:
 
 
 def cmd_status(args) -> int:
+    """Where the tools come from, their state on disk, pending config changes, and updates.
+
+    Exits 1 when the files on disk differ from the lock or a config change is pending.
+    """
     mode, root = find_root(args)
     if mode == "org":
         return status_org(OrgConfig.load(root), args)
     cfg, lock = ProjectConfig.load(root), Lock(root / LOCK_FILE)
     plan = build_plan(cfg, lock, offline=args.offline, strict=False)
-    drift = False
+    show_origin(plan)
+    drift = show_installed(root, lock)
+    drift = show_pending(root, plan, lock) or drift
+    if not args.offline:
+        show_updates(cfg, lock, plan)
+    return 1 if drift else 0
+
+
+def show_origin(plan: Plan) -> None:
     if plan.org:
         chosen = plan.org.get("set") or "none selected (run `ast select`)"
         print(f"org: {plan.org['repo']} @ {plan.org['label']} ({plan.org['commit'][:7]}), set: {chosen}")
     if plan.sources:
         print("sources:")
         table([[s.name, s.spec, f"{s.label} ({s.commit[:7]})"] for s in plan.sources.values()])
-    if lock.tools:
-        print("tools:")
-        rows = []
-        for tool_id, entry in lock.tools.items():
-            state = installed_state(root, entry)
-            drift |= state != "ok"
-            rows.append([state, tool_id, entry["dest"]])
+
+
+def show_installed(root: Path, lock: Lock) -> bool:
+    """Print each locked tool's state on disk; True if any is not `ok`."""
+    if not lock.tools:
+        print("no tools installed")
+        return False
+    print("tools:")
+    rows = [[installed_state(root, entry), tool_id, entry["dest"]] for tool_id, entry in lock.tools.items()]
+    table(rows)
+    return any(row[0] != "ok" for row in rows)
+
+
+def show_pending(root: Path, plan: Plan, lock: Lock) -> bool:
+    """Print the changes that `ast sync` would make; True if there are any."""
+    changes = pending(plan, lock)
+    if not changes and not plan.missing:
+        return False
+    print("pending (run `ast sync`):")
+    rows = []
+    for verb, tool_id in changes:
+        entry = lock.tools.get(tool_id)
+        stuck = verb != "install" and entry and installed_state(root, entry) == "modified"
+        rows.append([verb, tool_id, "blocked: local changes (undo the edit, or `ast sync --force`)" if stuck else ""])
+    table(rows + [["not found", t, ""] for t in plan.missing])
+    return True
+
+
+def show_updates(cfg: ProjectConfig, lock: Lock, plan: Plan) -> None:
+    try:
+        fresh = build_plan(cfg, lock, refresh=True, strict=False)
+    except AstError as e:
+        print(f"could not check for updates: {e}", file=sys.stderr)
+        return
+    rows = update_rows(plan, fresh)
+    if rows:
+        print("updates available (run `ast update`):")
         table(rows)
     else:
-        print("no tools installed")
-    changes = pending(plan, lock)
-    if changes or plan.missing:
-        drift = True
-        print("pending (run `ast sync`):")
-        rows = []
-        for verb, tool_id in changes:
-            entry = lock.tools.get(tool_id)
-            stuck = verb != "install" and entry and installed_state(root, entry) == "modified"
-            rows.append(
-                [verb, tool_id, "blocked: local changes (undo the edit, or `ast sync --force`)" if stuck else ""]
-            )
-        table(rows + [["not found", t, ""] for t in plan.missing])
-    if not args.offline:
-        try:
-            fresh = build_plan(cfg, lock, refresh=True, strict=False)
-        except AstError as e:
-            print(f"could not check for updates: {e}", file=sys.stderr)
-        else:
-            rows = []
-            if plan.org and fresh.org["commit"] != plan.org["commit"]:
-                rows.append(["org", f"{plan.org['commit'][:7]} -> {fresh.org['commit'][:7]}"])
-            for name, src in fresh.sources.items():
-                old = plan.sources.get(name)
-                if old and old.commit != src.commit and src.spec != ".":
-                    rows.append([name, f"{old.label} ({old.commit[:7]}) -> {src.label} ({src.commit[:7]})"])
-            for tool_id in fresh.tools:
-                if tool_id not in plan.tools:
-                    rows.append(["install", tool_id])
-                elif fresh.trees[tool_id] != plan.trees[tool_id]:
-                    rows.append(["update", tool_id])
-            rows += [["remove", t] for t in plan.tools if t not in fresh.tools]
-            if rows:
-                print("updates available (run `ast update`):")
-                table(rows)
-            else:
-                print("no updates available")
-    return 1 if drift else 0
+        print("no updates available")
+
+
+def update_rows(plan: Plan, fresh: Plan) -> list[list[str]]:
+    """What `ast update` would change: the org, each moved source, then each tool."""
+    return moved_origins(plan, fresh) + changed_tools(plan, fresh)
+
+
+def moved_origins(plan: Plan, fresh: Plan) -> list[list[str]]:
+    rows = []
+    if plan.org and fresh.org["commit"] != plan.org["commit"]:
+        rows.append(["org", f"{plan.org['commit'][:7]} -> {fresh.org['commit'][:7]}"])
+    for name, src in fresh.sources.items():
+        old = plan.sources.get(name)
+        if old and old.commit != src.commit and src.spec != ".":
+            rows.append([name, f"{old.label} ({old.commit[:7]}) -> {src.label} ({src.commit[:7]})"])
+    return rows
+
+
+def changed_tools(plan: Plan, fresh: Plan) -> list[list[str]]:
+    rows = [
+        ["install", t] if t not in plan.tools else ["update", t]
+        for t in fresh.tools
+        if t not in plan.tools or fresh.trees[t] != plan.trees[t]
+    ]
+    return rows + [["remove", t] for t in plan.tools if t not in fresh.tools]
 
 
 def status_org(org: OrgConfig, args) -> int:
