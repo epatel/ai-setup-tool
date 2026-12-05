@@ -20,7 +20,7 @@ extend it), and each project selects a set. The same `ast` commands manage that 
 Needs Python 3.11.4+ and git.
 
 ```sh
-uv tool install git+https://github.com/epatel/ai-setup-tool     # or: pipx install git+https://github.com/epatel/ai-setup-tool
+uv tool install git+https://github.com/epatel/ai-setup-tool@v0.2.0     # or: pipx install git+https://github.com/epatel/ai-setup-tool@v0.2.0
 ```
 
 ## A project on its own
