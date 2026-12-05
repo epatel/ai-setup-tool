@@ -37,6 +37,19 @@ tools = []
 """
 
 
+def _explain(e: TOMLKitError, text: str) -> str:
+    """tomlkit's message in plain words, with the line it points at."""
+    message = str(e).rsplit(" at line ", 1)[0].rstrip(".")
+    message = message.replace("Unexpected character: '\\x00'", "unexpected end of file")
+    message = message.replace("Unexpected character: '\\n'", "unexpected end of line")
+    line = getattr(e, "line", None)
+    if not line:
+        return f"TOML syntax error: {message}"
+    lines = text.splitlines()
+    shown = f"\n    {lines[line - 1]}" if 0 < line <= len(lines) and lines[line - 1].strip() else ""
+    return f"TOML syntax error on line {line}: {message[:1].lower() + message[1:]}{shown}"
+
+
 def migrate(data, label: str, migrations: list = MIGRATIONS) -> None:
     current = len(migrations) + 1
     version = data.get("version", 1)
@@ -78,7 +91,7 @@ class _Config:
         try:
             doc = tomlkit.parse(text)
         except TOMLKitError as e:
-            raise AstError(f"{label}: {e}") from None
+            raise AstError(f"{label}: {_explain(e, text)}") from None
         migrate(doc, label)
         return cls(doc, path)
 

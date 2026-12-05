@@ -48,7 +48,27 @@ def version_key(tag: str) -> list:
     return [int(p) if p.isdigit() else p for p in re.split(r"(\d+)", tag)]
 
 
-def _git(*args: str, git_dir: Path | None = None, check: bool = True) -> subprocess.CompletedProcess:
+def _reason(stderr: bytes) -> str:
+    """git's own explanation: its last `fatal:` or `error:` line, else its last line."""
+    lines = [line.strip() for line in stderr.decode(errors="replace").splitlines() if line.strip()]
+    for line in reversed(lines):
+        for prefix in ("fatal: ", "error: "):
+            if line.startswith(prefix):
+                return line[len(prefix) :]
+    return lines[-1] if lines else "no message from git"
+
+
+def _hint(reason: str) -> str:
+    if "not found" in reason or "could not read Username" in reason or "Authentication failed" in reason:
+        return " (check the URL; for a private repo, check that git can sign in to it)"
+    if "Could not resolve host" in reason or "unable to access" in reason:
+        return " (check the URL and your network)"
+    return ""
+
+
+def _git(
+    *args: str, git_dir: Path | None = None, check: bool = True, what: str | None = None
+) -> subprocess.CompletedProcess:
     cmd = ["git"]
     if git_dir is not None:
         cmd += ["--git-dir", str(git_dir)]
@@ -58,8 +78,8 @@ def _git(*args: str, git_dir: Path | None = None, check: bool = True) -> subproc
     except FileNotFoundError:
         raise AstError("git is not installed or not on PATH") from None
     if check and proc.returncode:
-        detail = proc.stderr.decode(errors="replace").strip()
-        raise AstError(f"git {' '.join(args)} failed: {detail}")
+        reason = _reason(proc.stderr)
+        raise AstError(f"{what or 'git ' + args[0] + ' failed'}: {reason}{_hint(reason)}")
     return proc
 
 
@@ -78,7 +98,7 @@ class Repo:
         tmp = self.dir.with_name(self.dir.name + ".tmp")
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.parent.mkdir(parents=True, exist_ok=True)
-        _git("clone", "--quiet", "--bare", self.url, str(tmp))
+        _git("clone", "--quiet", "--bare", self.url, str(tmp), what=f"cannot read {self.url}")
         tmp.rename(self.dir)
         _fetched.add(self.url)
 
@@ -90,7 +110,7 @@ class Repo:
         _git(
             "fetch", "--quiet", "--prune", "--force", "origin",
             "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
-            git_dir=self.dir,
+            git_dir=self.dir, what=f"cannot fetch {self.url}",
         )  # fmt: skip
         _fetched.add(self.url)
 

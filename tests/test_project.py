@@ -254,3 +254,21 @@ def test_a_blocked_change_names_the_way_out(ast, project, source):
     code, out, _ = ast(project, "status")
     row = next(line for line in out.splitlines() if "remove" in line and "tools:agent/reviewer" in line)
     assert "blocked: local changes" in row and "ast sync --force" in row
+
+
+def test_a_broken_config_says_where_and_what(ast, project):
+    (project / "ast.toml").write_text('version = 1\n[sources.x\nrepo = "a"\n')
+    code, _, err = ast(project, "status")
+    assert code == 2 and "TOML syntax error on line 2: unexpected end of line" in err
+    assert "    [sources.x" in err  # the offending line is shown
+    (project / "ast.toml").write_text("version = [\n")
+    _, _, err = ast(project, "status")
+    assert "unexpected end of file" in err and "\\x00" not in err
+
+
+def test_a_repo_that_cannot_be_read_is_explained_without_internals(ast, project, tmp_path):
+    missing = (tmp_path / "nope").as_uri()
+    code, _, err = ast(project, "source", "add", missing)
+    assert code == 2 and f"cannot read {missing}:" in err
+    assert "--bare" not in err and ".tmp" not in err and "fatal:" not in err
+    assert err.count("\n") == 1  # one line
