@@ -52,18 +52,17 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         day. **Paused before the switch (2026-12-05).** Both flows run side by side safely:
         nothing in the `setup-ast` flow sends an agent to /setup (setup.md forbids it; the
         two cards that say "/setup Step 3" are only read through prompts that override
-        it). The switch, when resumed: do M5.8 first; decide what happens to the old page
+        it). The switch, when resumed: decide what happens to the old page
         (keep at /setup-classic, or delete) and to /setup-ast (pointer, copy, or remove);
         make `site/setup` the bootstrap; fix the "/setup Step 3" lines in the cards at the
         source in `../ai-setup` and drop the note in `ast-repo`'s prompts; add a changelog
         item telling set-up projects to run the setup again (it adopts).
-  - [ ] M5.8 — Outside these repos: `review-agentic-setup` and `check-agent-docs.py` read
-        `agent-setup.json`; both must learn `ast.lock`. The checker (source
-        `../ai-setup/site/cards/`, copied to `ast-repo/scripts/`) should accept `ast.lock`
-        as the record. The skill (in `agent-skills`, needs a new tag, then re-copy into
-        `../ai-setup`) should treat the tools in `ast.lock` as upstream-owned and point to
-        `ast prompt update` for a refresh. Until then `ast` projects get one false checker
-        warning, which the prompts call expected.
+  - [x] M5.8 — The tools that `ast` projects get understand `ast.lock`. The checker (source
+        `../ai-setup/site/cards/`, published; copy in `ast-repo/scripts/`) takes `ast.lock`
+        as the record: no false warning, and an old `agent-setup.json` next to it points to
+        `ast prompt adopt`. `review-agentic-setup` (agent-skills v2026.12.05.2) treats the
+        locked tools as upstream-owned and points to `ast prompt update`. This repo's old
+        record is gone. Projects pick both up on `ast update`.
 
 ## Decisions
 - 2026-11-22 — Python 3.11+ with uv, not Rust. The work is git, file copies and TOML. Locked.
@@ -115,7 +114,7 @@ audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress
 to 4 are done, step 1 is live as a trial (pinned to v0.3.0), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
 `steely` is the first real project on `ast`, switched by hand from a /setup run. Agents following `setup-ast` moved `tiiny-models` (adopt) and set up `model-modifier`
-(fresh); both passed. Paused there: M5.8, then switch /setup (the last step of M5.7). M5.6 is live: `setup-ast` moves /setup projects to
+(fresh); both passed. M5.8 is done. Paused there: switch /setup (the last step of M5.7). M5.6 is live: `setup-ast` moves /setup projects to
 `ast` with `ast prompt adopt epatel/ast-repo`.
 
 ## Open questions
