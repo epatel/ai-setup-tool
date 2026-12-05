@@ -23,8 +23,10 @@ catches; raise it for anything the user can act on, and `main` prints it and exi
 
 `cli.find_root` walks up from the working directory. A directory with `ast.toml` is a
 **project**; one with only `ast-org.toml` is an **org repo**. `--org` or `--set` forces org
-mode when both files exist. `add`, `rm`, `enable`, `disable`, `list`, `status` and `source`
-have a project branch and an org branch in the same function.
+mode when both files exist. `list`, `status` and `source` have a project branch and an org
+branch in the same function. `add`, `rm`, `enable` and `disable` share `cli.edit_tools`: it
+loads the set or the project, runs the command's step for each named tool, and saves only
+when every step passed. Each command gives two small steps, one per mode.
 
 ## Project flow
 

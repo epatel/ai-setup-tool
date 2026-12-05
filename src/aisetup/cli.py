@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from .config import (
     ProjectConfig,
     resolve_set,
 )
-from .engine import LOCK_FILE, Lock, apply, build_plan, installed_state, pending
+from .engine import LOCK_FILE, Lock, Plan, apply, build_plan, installed_state, pending
 from .errors import AstError
 from .gitrepo import Repo, default_name, is_local, normalize_repo
 from .prompts import BUILTIN, PROMPT_DIR, expand, fill, title
@@ -301,111 +302,128 @@ def list_org(org: OrgConfig, args) -> int:
     return 0
 
 
-def cmd_add(args) -> int:
+@dataclass
+class SetEdit:
+    """One org set being edited: its name, its own lists, and the tools the org's sources offer."""
+
+    org: OrgConfig
+    name: str
+    current: dict
+    catalog: dict[str, Tool]
+
+    def resolved(self, name: str | None = None) -> dict[str, str]:
+        return resolve_set(self.org.sets, name or self.name)
+
+
+@dataclass
+class ProjectEdit:
+    """The project's tool lists being edited, with the plan that says where each tool comes from."""
+
+    plan: Plan
+    added: list[str]
+    disabled: list[str]
+
+
+def edit_tools(args, org_step, project_step) -> int:
+    """Run a step for each tool named on the command line: in an org set, or in the project.
+
+    `org_step(query, edit)` changes `edit.current` and returns the line to print; the set is
+    saved at the end. `project_step(query, edit)` changes `edit.added` / `edit.disabled`; the
+    project then syncs. A step raises AstError to stop before anything is saved.
+    """
     mode, root = find_root(args)
     if mode == "org":
         org = OrgConfig.load(root)
         name, current = org_set(org, args)
-        catalog, _ = org_catalog(org, args.offline)
+        edit = SetEdit(org, name, current, org_catalog(org, args.offline)[0])
         for query in args.tools:
-            tool_id = match(catalog, query).id
-            if tool_id in current["exclude"]:
-                current["exclude"].remove(tool_id)
-            if tool_id not in resolve_set(org.sets, name) and tool_id not in current["tools"]:
-                current["tools"].append(tool_id)
+            message = org_step(query, edit)
             org.set_lists(name, current["tools"], current["exclude"])
-            print(f"{tool_id} is in set '{name}'")
+            print(message)
         org.save()
         return 0
     cfg, lock = ProjectConfig.load(root), Lock(root / LOCK_FILE)
-    plan = build_plan(cfg, lock, offline=args.offline, strict=False)
-    added, disabled = cfg.added, cfg.disabled
+    edit = ProjectEdit(build_plan(cfg, lock, offline=args.offline, strict=False), cfg.added, cfg.disabled)
     for query in args.tools:
-        tool_id = match(plan.catalog, query).id
-        if tool_id in disabled:
-            disabled.remove(tool_id)
-        if tool_id not in plan.set_tools and tool_id not in added:
-            added.append(tool_id)
-    cfg.set_tools(added, disabled)
+        project_step(query, edit)
+    cfg.set_tools(edit.added, edit.disabled)
     return sync(cfg, lock, args)
+
+
+def cmd_add(args) -> int:
+    def in_set(query: str, e: SetEdit) -> str:
+        tool_id = match(e.catalog, query).id
+        if tool_id in e.current["exclude"]:
+            e.current["exclude"].remove(tool_id)
+        if tool_id not in e.resolved() and tool_id not in e.current["tools"]:
+            e.current["tools"].append(tool_id)
+        return f"{tool_id} is in set '{e.name}'"
+
+    def in_project(query: str, e: ProjectEdit) -> None:
+        tool_id = match(e.plan.catalog, query).id
+        if tool_id in e.disabled:
+            e.disabled.remove(tool_id)
+        if tool_id not in e.plan.set_tools and tool_id not in e.added:
+            e.added.append(tool_id)
+
+    return edit_tools(args, in_set, in_project)
 
 
 def cmd_rm(args) -> int:
-    mode, root = find_root(args)
-    if mode == "org":
-        org = OrgConfig.load(root)
-        name, current = org_set(org, args)
-        catalog, _ = org_catalog(org, args.offline)
-        for query in args.tools:
-            tool_id = resolve_id(query, catalog, set(resolve_set(org.sets, name)) | set(current["tools"]))
-            if tool_id not in current["tools"]:
-                if tool_id in resolve_set(org.sets, name):
-                    raise AstError(
-                        f"{tool_id} is inherited by '{name}'; exclude it with `ast disable {query} --set {name}`"
-                    )
-                raise AstError(f"{tool_id} is not in set '{name}'")
-            current["tools"].remove(tool_id)
-            org.set_lists(name, current["tools"], current["exclude"])
-            print(f"removed {tool_id} from set '{name}'")
-        org.save()
-        return 0
-    cfg, lock = ProjectConfig.load(root), Lock(root / LOCK_FILE)
-    plan = build_plan(cfg, lock, offline=args.offline, strict=False)
-    added, disabled = cfg.added, cfg.disabled
-    for query in args.tools:
-        tool_id = resolve_id(query, plan.catalog, set(plan.origins) | set(disabled))
-        if tool_id not in added:
-            if tool_id in plan.set_tools:
+    def in_set(query: str, e: SetEdit) -> str:
+        tool_id = resolve_id(query, e.catalog, set(e.resolved()) | set(e.current["tools"]))
+        if tool_id not in e.current["tools"]:
+            if tool_id in e.resolved():
                 raise AstError(
-                    f"{tool_id} comes from set '{plan.set_tools[tool_id]}'; "
+                    f"{tool_id} is inherited by '{e.name}'; exclude it with `ast disable {query} --set {e.name}`"
+                )
+            raise AstError(f"{tool_id} is not in set '{e.name}'")
+        e.current["tools"].remove(tool_id)
+        return f"removed {tool_id} from set '{e.name}'"
+
+    def in_project(query: str, e: ProjectEdit) -> None:
+        tool_id = resolve_id(query, e.plan.catalog, set(e.plan.origins) | set(e.disabled))
+        if tool_id not in e.added:
+            if tool_id in e.plan.set_tools:
+                raise AstError(
+                    f"{tool_id} comes from set '{e.plan.set_tools[tool_id]}'; "
                     f"turn it off for this project with `ast disable {query}`"
                 )
             raise AstError(f"{tool_id} was not added to this project")
-        added.remove(tool_id)
-        if tool_id in disabled and tool_id not in plan.set_tools:
-            disabled.remove(tool_id)
-    cfg.set_tools(added, disabled)
-    return sync(cfg, lock, args)
+        e.added.remove(tool_id)
+        if tool_id in e.disabled and tool_id not in e.plan.set_tools:
+            e.disabled.remove(tool_id)
+
+    return edit_tools(args, in_set, in_project)
 
 
 def cmd_toggle(args) -> int:
     """`ast enable` and `ast disable`: per project, or as a set's exclude list in an org repo."""
     enable = args.command == "enable"
-    mode, root = find_root(args)
-    if mode == "org":
-        org = OrgConfig.load(root)
-        name, current = org_set(org, args)
-        catalog, _ = org_catalog(org, args.offline)
-        inherited: dict[str, str] = {}
-        for parent in current["extends"]:
-            inherited.update(resolve_set(org.sets, parent))
-        for query in args.tools:
-            tool_id = resolve_id(query, catalog, set(inherited) | set(current["exclude"]))
-            if enable:
-                if tool_id not in current["exclude"]:
-                    raise AstError(f"{tool_id} is not excluded from set '{name}'")
-                current["exclude"].remove(tool_id)
-            elif tool_id not in inherited:
-                raise AstError(f"{tool_id} is not inherited by set '{name}' (use `ast rm --set {name}`)")
-            elif tool_id not in current["exclude"]:
-                current["exclude"].append(tool_id)
-            org.set_lists(name, current["tools"], current["exclude"])
-            print(f"{tool_id} {'included in' if enable else 'excluded from'} set '{name}'")
-        org.save()
-        return 0
-    cfg, lock = ProjectConfig.load(root), Lock(root / LOCK_FILE)
-    plan = build_plan(cfg, lock, offline=args.offline, strict=False)
-    added, disabled = cfg.added, cfg.disabled
-    for query in args.tools:
-        tool_id = resolve_id(query, plan.catalog, set(plan.origins) | set(disabled))
-        if tool_id not in plan.origins:
+
+    def in_set(query: str, e: SetEdit) -> str:
+        inherited = {t: s for parent in e.current["extends"] for t, s in e.resolved(parent).items()}
+        tool_id = resolve_id(query, e.catalog, set(inherited) | set(e.current["exclude"]))
+        if enable:
+            if tool_id not in e.current["exclude"]:
+                raise AstError(f"{tool_id} is not excluded from set '{e.name}'")
+            e.current["exclude"].remove(tool_id)
+        elif tool_id not in inherited:
+            raise AstError(f"{tool_id} is not inherited by set '{e.name}' (use `ast rm --set {e.name}`)")
+        elif tool_id not in e.current["exclude"]:
+            e.current["exclude"].append(tool_id)
+        return f"{tool_id} {'included in' if enable else 'excluded from'} set '{e.name}'"
+
+    def in_project(query: str, e: ProjectEdit) -> None:
+        tool_id = resolve_id(query, e.plan.catalog, set(e.plan.origins) | set(e.disabled))
+        if tool_id not in e.plan.origins:
             raise AstError(f"{tool_id} is not part of this project (add it with `ast add {query}`)")
-        if enable and tool_id in disabled:
-            disabled.remove(tool_id)
-        elif not enable and tool_id not in disabled:
-            disabled.append(tool_id)
-    cfg.set_tools(added, disabled)
-    return sync(cfg, lock, args)
+        if enable and tool_id in e.disabled:
+            e.disabled.remove(tool_id)
+        elif not enable and tool_id not in e.disabled:
+            e.disabled.append(tool_id)
+
+    return edit_tools(args, in_set, in_project)
 
 
 def cmd_sync(args) -> int:

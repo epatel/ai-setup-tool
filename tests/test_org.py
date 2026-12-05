@@ -136,3 +136,44 @@ def test_adopt_prompt_carries_the_org_repos_own_steps(ast, project, org, tmp_pat
 
     out = ast(tmp_path, "prompt", "adopt")[1]  # no org at all: the generic steps only
     assert "## Steps from the org repo" not in out
+
+
+def test_tool_edits_in_a_set_say_what_happened_and_save_all_or_nothing(ast, org):
+    def run(*argv):
+        code, out, err = ast(org, *argv, "--set", "proj-fenix")
+        return code, (out + err).strip()
+
+    assert run("add", "alpha") == (0, "tools:skill/alpha is in set 'proj-fenix'")  # inherited already
+    assert run("add", "beta") == (0, "tools:skill/beta is in set 'proj-fenix'")  # leaves the exclude list
+    code, text = run("rm", "alpha")
+    assert code == 2 and "tools:skill/alpha is inherited by 'proj-fenix'; exclude it with `ast disable alpha" in text
+    assert run("rm", "ship")[1] == "ast: tools:command/ship is not in set 'proj-fenix'"
+    assert run("enable", "alpha")[1] == "ast: tools:skill/alpha is not excluded from set 'proj-fenix'"
+    assert run("disable", "reviewer")[1] == (
+        "ast: tools:agent/reviewer is not inherited by set 'proj-fenix' (use `ast rm --set proj-fenix`)"
+    )
+    assert run("disable", "alpha") == (0, "tools:skill/alpha excluded from set 'proj-fenix'")
+    assert run("enable", "alpha") == (0, "tools:skill/alpha included in set 'proj-fenix'")
+
+    before = (org / "ast-org.toml").read_text()
+    assert run("rm", "reviewer", "alpha")[0] == 2  # the second one fails: nothing is saved
+    assert (org / "ast-org.toml").read_text() == before
+    assert run("rm", "reviewer") == (0, "removed tools:agent/reviewer from set 'proj-fenix'")
+
+
+def test_tool_edits_in_a_project_say_what_happened_and_save_all_or_nothing(ast, project, org):
+    assert ast(project, "use", "../org", "--set", "default")[0] == 0
+    code, _, err = ast(project, "rm", "alpha")
+    assert code == 2 and "tools:skill/alpha comes from set 'default'; turn it off for this project with" in err
+    assert ast(project, "rm", "ship")[2].strip() == "ast: tools:command/ship was not added to this project"
+    assert ast(project, "disable", "ship")[2].strip() == (
+        "ast: tools:command/ship is not part of this project (add it with `ast add ship`)"
+    )
+    before = (project / "ast.toml").read_text()
+    assert ast(project, "add", "ship", "nope")[0] == 2  # the second one fails: nothing is saved
+    assert (project / "ast.toml").read_text() == before
+    assert ast(project, "add", "ship", "alpha")[0] == 0  # alpha comes from the set: not added again
+    assert '"tools:command/ship"' in (project / "ast.toml").read_text()
+    assert '"tools:skill/alpha"' not in (project / "ast.toml").read_text()
+    assert ast(project, "disable", "alpha")[0] == 0 and ast(project, "rm", "ship")[0] == 0
+    assert not (project / ".claude/skills/alpha").exists() and not (project / ".claude/commands/ship.md").exists()
