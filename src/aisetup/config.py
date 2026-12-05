@@ -43,10 +43,8 @@ def migrate(data, label: str, migrations: list = MIGRATIONS) -> None:
     if not isinstance(version, int) or version < 1:
         raise AstError(f"{label}: version must be a positive integer")
     if version > current:
-        raise AstError(
-            f"{label} is version {version}, but this ast knows only up to {current}: upgrade ast"
-        )
-    for step in migrations[version - 1:]:
+        raise AstError(f"{label} is version {version}, but this ast knows only up to {current}: upgrade ast")
+    for step in migrations[version - 1 :]:
         step(data)
     data["version"] = current
 

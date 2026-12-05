@@ -296,8 +296,7 @@ def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
 
     lock.org = plan.org
     lock.sources = {
-        s.name: {"repo": s.spec, "ref": s.ref, "commit": s.commit, "label": s.label}
-        for s in plan.sources.values()
+        s.name: {"repo": s.spec, "ref": s.ref, "commit": s.commit, "label": s.label} for s in plan.sources.values()
     }
     lock.tools = tools
     return actions, blocked

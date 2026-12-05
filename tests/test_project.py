@@ -145,6 +145,7 @@ def test_a_tag_deleted_or_moved_upstream_is_not_used(ast, project, source):
     ast(project, "update", "tools")
     assert skill.read_text() == "alpha fixed\n"
 
+
 def test_errors_are_explained(ast, project, source, tmp_path):
     assert ast(tmp_path, "list")[0] == 2
     ast(project, "source", "add", "../tools")

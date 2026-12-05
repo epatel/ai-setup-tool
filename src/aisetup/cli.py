@@ -644,7 +644,9 @@ def build_parser() -> argparse.ArgumentParser:
     command("add", cmd_add, "add tools to the project (or to a set in an org repo)", tools=True, set_=True, force=True)
     command("rm", cmd_rm, "remove tools you added (or from a set in an org repo)", tools=True, set_=True, force=True)
     command("enable", cmd_toggle, "turn a disabled tool back on", tools=True, set_=True, force=True)
-    command("disable", cmd_toggle, "turn a tool off without removing it from the config", tools=True, set_=True, force=True)
+    command(
+        "disable", cmd_toggle, "turn a tool off without removing it from the config", tools=True, set_=True, force=True
+    )
     command("status", cmd_status, "show installed tools, local changes and available updates")
     command("sync", cmd_sync, "make installed files match ast.toml and ast.lock", force=True)
     p = command("update", cmd_update, "move sources to the newest commit of their ref and reinstall", force=True)
@@ -667,7 +669,9 @@ def build_parser() -> argparse.ArgumentParser:
         target.print_help()
         return 0
 
-    p = command("prompt", cmd_prompt, "print a prompt for a coding agent to follow (no name: list them)", aliases=["ai"])
+    p = command(
+        "prompt", cmd_prompt, "print a prompt for a coding agent to follow (no name: list them)", aliases=["ai"]
+    )
     p.add_argument("name", nargs="?", help="setup, adopt, update, org, or a prompt from the org repo or a source")
     p.add_argument("args", nargs="*", metavar="arg", help="e.g. the org repo for `setup`")
 

@@ -14,7 +14,7 @@ Code health (ai-health): 6.96 (warning) on 2026-12-05. Lowest: `cli.py` 3.61, `e
 | Check it | 8.5 T | | `make check` 13 s, 30 tests; one test with `make test T=…`. CI 4 jobs, ~25 s. |
 | Debug it | 7.0 T | | Errors are one line and mostly say what to do. A broken `ast.toml` (`version = [`) says "Unexpected character: '\x00' at line 1 col 0"; a bad repo shows the raw git command with its cache path. |
 | Ship it | 5.0 I | | No release steps or changelog; version only in `pyproject.toml`. README install takes `main`, so users get unreleased code, not v0.1.0. |
-| Keep it healthy | 6.5 T | | `ruff format` is not enforced: 6 files differ, and `make format` rewrites the ast-managed `cards/standing-defaults.md`, which `ast status` then reports as modified. Dependabot covers Actions only. |
+| Keep it healthy | 6.5 T | 7.5 T | C1: `ruff format` not enforced: 6 files differ, and `make format` rewrites the ast-managed `cards/standing-defaults.md`, which `ast status` then reports as modified. Dependabot covers Actions only. C2: installed copies excluded from ruff, format checked in `make lint` and CI. |
 | Work together | n/a | n/a | One developer. CI runs on pull requests. |
 
 Agents: every journey is agent-doable from CLAUDE.md and `setup-todo-list.md`. Since C2 an agent can also try flows by hand with `make try`.
@@ -26,7 +26,7 @@ Priority = Frequency × Pain × Reach ÷ Cost. Each value is 1–3. **Cost** inc
 | ID | Pain point (as the developer says it) | Journey | Source | Freq | Pain | Reach | Cost | Priority | Status |
 |---|---|---|---|---|---|---|---|---|---|
 | DX-1 | To try a change by hand (sync, org sets, blocked files) I must first build throwaway git repos myself, so I test too little | Make a change | asked, tried | 3 | 2 | 2 | 1 | 12 | done |
-| DX-2 | `make format` reformats 6 unrelated files, including an ast-managed card that `ast status` then calls modified; lint does not catch format drift | Keep it healthy | tried | 2 | 2 | 2 | 1 | 8 | open |
+| DX-2 | `make format` reformats 6 unrelated files, including an ast-managed card that `ast status` then calls modified; lint does not catch format drift | Keep it healthy | tried | 2 | 2 | 2 | 1 | 8 | done |
 | DX-3 | There are no release steps, and the README install takes `main`, so users get unreleased code | Ship it | inspected | 1 | 3 | 3 | 2 | 4.5 | open |
 | DX-4 | Some errors show internals, not what to fix: a broken `ast.toml` reports '\x00' at line 1, and git failures print the raw command and cache path | Debug it | tried | 1 | 1 | 2 | 1 | 2 | open |
 | DX-5 | A release retracted upstream (tag deleted) still wins `latest-tag`, because the repo cache never prunes tags | Ship it | tried | 1 | 3 | 3 | 1 | 9 | done |
@@ -36,6 +36,11 @@ Source: `asked`, `tried`, or `inspected`. Status: `open`, `picked`, `done`, or `
 ## History
 
 Newest entry first. Write a few lines for each entry.
+
+### 2026-12-05: no more format drift (DX-2)
+- Problem → change: `make format` reformatted 6 unrelated files, including the ast-managed `cards/standing-defaults.md`, and lint did not catch drift. `.claude/` and `cards/` are now excluded from ruff, the code was formatted once, and `ruff format --check` runs in `make lint` and CI.
+- Before → after: `make format` changed 6 files, 1 of them an installed copy → 0 files; unformatted code now fails `make lint` (T). Keep it healthy 6.5 → 7.5.
+- New for developers to know or do: nothing; `make check` already runs lint.
 
 ### 2026-12-05: retracted tags are pruned (DX-5)
 - Problem → change: the repo cache kept tags deleted upstream, so `latest-tag` could keep picking a retracted release. `gitrepo.fetch` now uses an explicit `+refs/tags/*:refs/tags/*` refspec, which `--prune` honours.

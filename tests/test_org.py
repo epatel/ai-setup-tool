@@ -22,7 +22,7 @@ def org(tmp_path, ast, source):
 
 def test_org_repo_is_managed_with_ast(ast, org):
     config = (org / "ast-org.toml").read_text()
-    assert "[sets.proj-fenix]" in config and 'extends = [' in config and '"tools:skill/beta"' in config
+    assert "[sets.proj-fenix]" in config and "extends = [" in config and '"tools:skill/beta"' in config
     code, out, _ = ast(org, "status")
     assert code == 0 and "proj-fenix: 3 tools" in out and "default: 3 tools" in out
     _, out, _ = ast(org, "list", "--set", "proj-fenix")
@@ -109,7 +109,10 @@ def test_list_tree_shows_set_inheritance(ast, project, org):
 
 
 def test_setup_prompt_carries_the_org_repos_own_steps(ast, project, org, tmp_path):
-    commit(org, {"prompts/setup.md": "Apply our patterns.\n\n{{include cards/rules.md}}\n", "cards/rules.md": "Rule one.\n"})
+    commit(
+        org,
+        {"prompts/setup.md": "Apply our patterns.\n\n{{include cards/rules.md}}\n", "cards/rules.md": "Rule one.\n"},
+    )
     code, out, _ = ast(tmp_path, "prompt", "setup", str(org))  # before the project uses the org repo
     assert code == 0 and out.index("## Steps from the org repo") < out.index("Apply our patterns.")
     assert "Rule one." in out and "do that section now" in out

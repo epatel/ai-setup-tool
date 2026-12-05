@@ -60,14 +60,14 @@ def discover(source: str, files: list[str]) -> list[Tool]:
 
     for root in _SKILL_ROOTS:
         for f in files:
-            rest = f[len(root):] if f.startswith(root) else ""
+            rest = f[len(root) :] if f.startswith(root) else ""
             parts = rest.split("/")
             if len(parts) == 2 and parts[1] == "SKILL.md":
                 offer("skill", parts[0], root + parts[0])
     for kind, roots in _FILE_ROOTS.items():
         for root in roots:
             for f in files:
-                rest = f[len(root):] if f.startswith(root) else ""
+                rest = f[len(root) :] if f.startswith(root) else ""
                 if not rest or "/" in rest:
                     continue
                 if kind == "script":

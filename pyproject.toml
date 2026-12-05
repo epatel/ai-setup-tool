@@ -26,3 +26,6 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
+# Files ast installs (skills, cards) are copies from other repos: formatting them would
+# make `ast status` report them as modified.
+extend-exclude = [".claude", "cards"]

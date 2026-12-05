@@ -7,7 +7,7 @@ info: menu select
 menu:
 	echo "1 make setup                - create .venv and install dependencies (uv sync)"
 	echo "2 make test                 - run all tests (one file or test: make test T=tests/test_org.py)"
-	echo "3 make lint                 - check the code with ruff"
+	echo "3 make lint                 - check the code and its formatting with ruff"
 	echo "4 make format               - format the code with ruff"
 	echo "5 make check                - lint + tests; run before committing"
 	echo "6 make try                  - build a throwaway sandbox (tool repo, org repo, project) to try ast by hand (DIR=path)"
@@ -36,6 +36,7 @@ test:
 
 lint:
 	uv run ruff check .
+	uv run ruff format --check .
 
 format:
 	uv run ruff format .
