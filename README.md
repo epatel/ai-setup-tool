@@ -7,6 +7,8 @@
 
 # ast - AI setup tool
 
+Guide with examples: **https://epatel.github.io/ai-setup-tool/**
+
 `ast` keeps a project's agentic tools (skills, agents, commands, scripts, cards) in step with the
 repos they come from. The project commits a small config (`ast.toml`), a lock file
 (`ast.lock`) and the installed files, so every clone and worktree has the same setup, and

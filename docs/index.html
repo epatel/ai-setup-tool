@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ast — AI setup tool: a guide with examples</title>
+<meta name="description" content="ast installs and tracks a project's agent tools (skills, agents, commands, scripts, cards) from git repos, and lets an organisation publish named sets of them.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f2a44'/%3E%3Cpath d='M14 22l10 10-10 10' fill='none' stroke='%2367e8b9' stroke-width='6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='30' y='38' width='20' height='6' rx='3' fill='%2367e8b9'/%3E%3Ccircle cx='48' cy='20' r='5' fill='%23f5b85c'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d2330; --muted: #5d6677; --line: #e3e0d8;
+    --card: #ffffff; --code-bg: #1f2a44; --code-fg: #e8ecf4; --accent: #11806a;
+    --accent-soft: #e1f4ee; --warn: #b26b00; --warn-soft: #fbf0dc; --cmt: #8b97b0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131722; --fg: #e4e7ee; --muted: #9aa3b5; --line: #2a3142;
+      --card: #1a1f2d; --code-bg: #0d111b; --code-fg: #dfe5f0; --accent: #67e8b9;
+      --accent-soft: #173a31; --warn: #f5b85c; --warn-soft: #3a2e17; --cmt: #6f7b94;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 0 22px 80px; }
+  header.hero { padding: 56px 0 28px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+  .hero .badge {
+    display: inline-flex; align-items: center; gap: 10px; font-weight: 600;
+    color: var(--muted); font-size: 14px; letter-spacing: .02em;
+  }
+  .hero .badge svg { width: 30px; height: 30px; }
+  h1 { font-size: 40px; line-height: 1.15; margin: 14px 0 12px; letter-spacing: -.02em; }
+  h1 code { font-size: .9em; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 46em; margin: 0; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; }
+  nav.toc a {
+    font-size: 14px; text-decoration: none; color: var(--fg); padding: 5px 11px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+  }
+  nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+  h2 { font-size: 26px; margin: 52px 0 10px; letter-spacing: -.01em; scroll-margin-top: 16px; }
+  h3 { font-size: 18px; margin: 28px 0 6px; }
+  p { margin: 10px 0; }
+  a { color: var(--accent); }
+  code {
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--accent-soft); padding: 1px 5px; border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg); color: var(--code-fg); padding: 16px 18px; border-radius: 10px;
+    overflow-x: auto; font: 13.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    margin: 12px 0 18px;
+  }
+  pre code { background: none; padding: 0; font: inherit; color: inherit; }
+  pre .c { color: var(--cmt); }
+  pre .p { color: #67e8b9; user-select: none; }
+  pre .o { color: #b9c3d6; }
+  pre .ok { color: #67e8b9; }
+  pre .w { color: #f5b85c; }
+  .label {
+    display: inline-block; font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); margin-top: 6px;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 15px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; margin: 14px 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .note {
+    border-left: 4px solid var(--warn); background: var(--warn-soft); padding: 12px 16px;
+    border-radius: 0 10px 10px 0; margin: 16px 0;
+  }
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 14px 0; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram text { font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: var(--fg); }
+  .diagram .sub { fill: var(--muted); font-size: 11.5px; }
+  .diagram .box { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+  .diagram .hl { fill: var(--accent-soft); stroke: var(--accent); }
+  .diagram .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+  .diagram marker path { fill: var(--muted); }
+  footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <span class="badge">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#1f2a44"/><path d="M14 22l10 10-10 10" fill="none" stroke="#67e8b9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><rect x="30" y="38" width="20" height="6" rx="3" fill="#67e8b9"/><circle cx="48" cy="20" r="5" fill="#f5b85c"/></svg>
+    ast · AI setup tool · v0.3.0
+  </span>
+  <h1>Keep your agent tools in step with where they came from</h1>
+  <p class="lede">
+    <code>ast</code> installs a project's agent tools (skills, agents, commands, scripts and
+    cards) from git repos and keeps track of them. The project commits a small config, a lock
+    file and the installed files. Every clone then has the same setup, and
+    <code>ast status</code> and <code>ast update</code> show and apply what changed upstream.
+    An organisation can publish named <em>sets</em> of tools from one repo.
+  </p>
+  <nav class="toc">
+    <a href="#install">Install</a>
+    <a href="#concepts">Concepts</a>
+    <a href="#project">A project on its own</a>
+    <a href="#update">Updates &amp; local edits</a>
+    <a href="#org">With an org repo</a>
+    <a href="#manage">Managing an org repo</a>
+    <a href="#agents">Let an agent do it</a>
+    <a href="#cards">Cards</a>
+    <a href="#safety">Safety rules</a>
+    <a href="#commands">Commands</a>
+  </nav>
+</header>
+
+<h2 id="install">Install</h2>
+<p>You need Python 3.11.4+ and git. Install a release tag:</p>
+<pre><code><span class="p">$ </span>uv tool install git+https://github.com/epatel/ai-setup-tool@v0.3.0
+<span class="c"># or</span>
+<span class="p">$ </span>pipx install git+https://github.com/epatel/ai-setup-tool@v0.3.0
+<span class="p">$ </span>ast --version
+<span class="o">ast 0.3.0</span></code></pre>
+
+<h2 id="concepts">Concepts</h2>
+<div class="grid">
+  <div class="card"><h3>Source</h3><p>A git repo that holds tools. Give it as <code>owner/repo</code>, a git URL, or a local path. It stays pinned to a ref: a tag, a branch, a commit, or <code>latest-tag</code>.</p></div>
+  <div class="card"><h3>Tool</h3><p>A skill, agent, command, script or card. <code>ast</code> finds tools by where they are in the source repo. The repo needs no manifest.</p></div>
+  <div class="card"><h3><code>ast.toml</code></h3><p>The project's config. You can edit it by hand, and comments are kept. It says which sources, sets and tools the project wants.</p></div>
+  <div class="card"><h3><code>ast.lock</code></h3><p>The exact commit, git tree id and content hash of each installed tool. With it, <code>ast</code> can tell a local edit from an upstream change.</p></div>
+  <div class="card"><h3>Org repo</h3><p>One repo with <code>ast-org.toml</code>. It names the organisation's sources and its <em>sets</em>.</p></div>
+  <div class="card"><h3>Set</h3><p>A named list of tools. A set can extend other sets, add tools, and exclude tools. A project selects one set and can adjust it.</p></div>
+</div>
+
+<div class="diagram" role="img" aria-label="Sources and an org repo feed ast, which writes ast.toml, ast.lock and the installed files into the project">
+<svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z"/></marker></defs>
+  <rect class="box" x="10" y="20" width="200" height="56" rx="10"/>
+  <text x="26" y="44">epatel/agent-skills</text><text class="sub" x="26" y="62">source · tag v2026.12.05</text>
+  <rect class="box" x="10" y="90" width="200" height="56" rx="10"/>
+  <text x="26" y="114">your-org/tools</text><text class="sub" x="26" y="132">source · latest-tag</text>
+  <rect class="box" x="10" y="160" width="200" height="56" rx="10"/>
+  <text x="26" y="184">epatel/ast-repo</text><text class="sub" x="26" y="202">org repo · sets</text>
+  <rect class="box hl" x="320" y="78" width="150" height="74" rx="12"/>
+  <text x="378" y="112" font-weight="700">ast</text><text class="sub" x="337" y="132">resolve · copy · lock</text>
+  <path class="arrow" d="M210 48 C270 48 270 100 318 104"/>
+  <path class="arrow" d="M210 118 L318 116"/>
+  <path class="arrow" d="M210 188 C270 188 270 132 318 128"/>
+  <rect class="box" x="580" y="14" width="270" height="202" rx="12"/>
+  <text x="598" y="40" font-weight="700">your project (committed)</text>
+  <text x="598" y="70">ast.toml</text><text class="sub" x="690" y="70">what you want</text>
+  <text x="598" y="96">ast.lock</text><text class="sub" x="690" y="96">what you got</text>
+  <text x="598" y="122">.claude/skills/…</text><text class="sub" x="740" y="122">installed</text>
+  <text x="598" y="148">.claude/commands/…</text>
+  <text x="598" y="174">cards/  +  CARDS.md</text>
+  <text x="598" y="200">.claude/scripts/…</text>
+  <path class="arrow" d="M470 115 L578 115"/>
+</svg>
+</div>
+
+<h3>What counts as a tool</h3>
+<table>
+  <tr><th>Kind</th><th>In the source repo</th><th>Installed to</th></tr>
+  <tr><td>skill</td><td><code>&lt;name&gt;/SKILL.md</code>, <code>skills/&lt;name&gt;/SKILL.md</code>, <code>.claude/skills/&lt;name&gt;/SKILL.md</code></td><td><code>.claude/skills/&lt;name&gt;/</code></td></tr>
+  <tr><td>agent</td><td><code>agents/&lt;name&gt;.md</code>, <code>.claude/agents/&lt;name&gt;.md</code></td><td><code>.claude/agents/&lt;name&gt;.md</code></td></tr>
+  <tr><td>command</td><td><code>commands/&lt;name&gt;.md</code>, <code>.claude/commands/&lt;name&gt;.md</code></td><td><code>.claude/commands/&lt;name&gt;.md</code></td></tr>
+  <tr><td>script</td><td><code>scripts/&lt;file&gt;</code></td><td><code>.claude/scripts/&lt;file&gt;</code></td></tr>
+  <tr><td>card</td><td><code>cards/&lt;name&gt;.md</code></td><td><code>cards/&lt;name&gt;.md</code></td></tr>
+</table>
+<p>Name a tool as <code>name</code>, <code>kind/name</code>, <code>source:name</code> or
+<code>source:kind/name</code>. The short forms work while only one tool matches them.</p>
+
+<h2 id="project">A project on its own</h2>
+<p>You don't need an org repo. Reference a tool repo directly and pick tools from it:</p>
+<pre><code><span class="p">$ </span>ast init
+<span class="o">created /work/myapp/ast.toml</span>
+
+<span class="p">$ </span>ast source add epatel/agent-skills --ref latest-tag
+<span class="p">$ </span>ast list --available          <span class="c"># what the source offers</span>
+
+<span class="p">$ </span>ast add double-check makefile-actions
+<span class="ok">installed</span>  agent-skills:skill/double-check
+<span class="ok">installed</span>  agent-skills:skill/makefile-actions
+
+<span class="p">$ </span>ast status
+<span class="o">sources:
+  agent-skills   epatel/agent-skills   v2026.12.05 (a9c4ae7)
+tools:
+  ok  agent-skills:skill/double-check      .claude/skills/double-check
+  ok  agent-skills:skill/makefile-actions  .claude/skills/makefile-actions
+no updates available</span>
+
+<span class="p">$ </span>git add ast.toml ast.lock .claude &amp;&amp; git commit -m "Add agent tools with ast"</code></pre>
+<p>The resulting <code>ast.toml</code> is short and readable:</p>
+<pre><code><span class="c"># ast (AI setup tool) config. Commit this file and ast.lock with the project.</span>
+version = 1
+
+[sources.agent-skills]
+repo = "epatel/agent-skills"
+ref = "latest-tag"
+
+[tools]
+add = [
+    "agent-skills:skill/double-check",
+    "agent-skills:skill/makefile-actions",
+]</code></pre>
+
+<h3>Turning tools off and on</h3>
+<pre><code><span class="p">$ </span>ast disable makefile-actions   <span class="c"># removes the files, keeps it in ast.toml</span>
+<span class="p">$ </span>ast enable makefile-actions    <span class="c"># installs it again</span>
+<span class="p">$ </span>ast rm double-check            <span class="c"># removes a tool you added</span></code></pre>
+
+<h3>Tools that are already in the project</h3>
+<p>Maybe someone copied a skill in by hand. If the copy is identical to the source,
+<code>ast add</code> takes it over and copies nothing:</p>
+<pre><code><span class="p">$ </span>ast add double-check
+<span class="ok">adopted</span>    agent-skills:skill/double-check</code></pre>
+
+<h2 id="update">Updates &amp; local edits</h2>
+<p>Sources move only when you run <code>ast update</code>. Adding a tool never moves the others.
+<code>ast status</code> tells you what's waiting:</p>
+<pre><code><span class="p">$ </span>ast update
+<span class="o">agent-skills: v2026.11.14 -&gt; v2026.12.05 (a9c4ae7)</span>
+<span class="ok">updated</span>    agent-skills:skill/double-check</code></pre>
+
+<p>If you edited an installed tool, <code>ast</code> won't overwrite it. The same goes for a file
+that <code>ast</code> did not install. The tool is reported as <em>blocked</em>, together with
+a way out, and the command exits 1:</p>
+<pre><code><span class="p">$ </span>ast add review-agentic-setup
+<span class="w">blocked</span>    agent-skills:skill/review-agentic-setup: exists and ast does not manage it (use --force to overwrite)
+
+<span class="p">$ </span>git diff --no-index .claude/skills/review-agentic-setup /path/to/release   <span class="c"># look first</span>
+<span class="p">$ </span>ast add review-agentic-setup --force                                     <span class="c"># then decide</span></code></pre>
+<div class="note"><strong>Rule of thumb:</strong> look at the diff before you use <code>--force</code>. A
+blocked tool is either an older release that nobody edited, which is safe to replace, or
+it has local edits that someone wanted.</div>
+
+<p>To make the files on disk match <code>ast.toml</code> and <code>ast.lock</code> again, for
+example after someone deleted a skill folder, run <code>ast sync</code>.</p>
+
+<h2 id="org">With an org repo</h2>
+<p>An org repo publishes the sources and sets once. A project selects a set and adjusts it
+locally. <a href="https://github.com/epatel/ast-repo">epatel/ast-repo</a> is a public example
+that you can try:</p>
+<pre><code><span class="p">$ </span>ast use epatel/ast-repo
+<span class="p">$ </span>ast select                       <span class="c"># list the sets</span>
+<span class="p">$ </span>ast list --tree                  <span class="c"># how the sets build on each other</span>
+<span class="o">default  (4 tools)  Baseline for every project
+├── python-service  (10 tools)  Python services and command-line tools
+│       + agent-skills:skill/makefile-actions
+│       + agent-skills:skill/state-machines
+│       …
+└── docs  (6 tools)  Documentation and writing projects</span>
+
+<span class="p">$ </span>ast select python-service        <span class="c"># install that set</span>
+<span class="p">$ </span>ast disable minimal-repro        <span class="c"># drop one of its tools, for this project only</span>
+<span class="p">$ </span>ast add ste-writing              <span class="c"># add a tool the set does not have</span></code></pre>
+<p>The project's <code>ast.toml</code> records only the choice and the local changes:</p>
+<pre><code>[org]
+repo = "epatel/ast-repo"
+set = "python-service"
+
+[tools]
+add = [
+    "agent-skills:skill/ste-writing",
+]
+disable = [
+    "agent-skills:skill/minimal-repro",
+]</code></pre>
+<p>When the org repo changes, projects pick up the change with <code>ast update</code>.</p>
+
+<h2 id="manage">Managing an org repo</h2>
+<p>You manage the org repo with the same commands. A set is everything its
+<code>extends</code> parents give, plus its own <code>tools</code>, minus its own
+<code>exclude</code>.</p>
+<pre><code><span class="p">$ </span>ast init --org                                   <span class="c"># ast-org.toml with a 'default' set</span>
+<span class="p">$ </span>ast source add epatel/agent-skills --ref latest-tag
+<span class="p">$ </span>ast source add . --name org                      <span class="c"># tools kept in the org repo itself</span>
+<span class="p">$ </span>ast add review-agentic-setup                     <span class="c"># into 'default'</span>
+<span class="p">$ </span>ast set new web --extends default --description "Web front ends"
+<span class="p">$ </span>ast add design-system --set web
+<span class="p">$ </span>ast disable review-agentic-setup --set web       <span class="c"># exclude an inherited tool</span>
+<span class="p">$ </span>ast status                                       <span class="c"># checks that every tool still exists</span></code></pre>
+<pre><code><span class="c"># ast-org.toml</span>
+version = 1
+
+[sources.agent-skills]
+repo = "epatel/agent-skills"
+ref = "latest-tag"
+
+[sets.default]
+description = "Baseline for every project"
+tools = ["agent-skills:skill/review-agentic-setup"]
+
+[sets.web]
+description = "Web front ends"
+extends = ["default"]
+tools = ["agent-skills:skill/design-system"]
+exclude = ["agent-skills:skill/review-agentic-setup"]</code></pre>
+<p>Org sources must be remote URLs or <code>.</code> (the org repo itself), so that a set
+resolves the same on every machine. Commit and push, and the projects follow.</p>
+
+<h2 id="agents">Let an agent do it</h2>
+<p><code>ast</code> does the mechanical work. <code>ast prompt</code> prints instructions for
+the part that needs judgment, and a coding agent follows them:</p>
+<pre><code><span class="p">$ </span>ast prompt setup epatel/ast-repo   <span class="c"># pick the set that fits this project, install, report</span>
+<span class="p">$ </span>ast prompt adopt epatel/ast-repo   <span class="c"># bring tools copied in by hand under ast</span>
+<span class="p">$ </span>ast prompt update                  <span class="c"># update, then review what changed in the instructions</span>
+<span class="p">$ </span>ast prompt org ../app ../docs      <span class="c"># start an org repo with sets that fit those projects</span>
+<span class="p">$ </span>ast prompt                         <span class="c"># list prompts, including your org repo's</span></code></pre>
+<p>In Claude Code, run <code>! ast prompt setup epatel/ast-repo</code> and then say
+"follow that". With another agent, paste the output.</p>
+<h3>Prompts from the org repo</h3>
+<ul>
+  <li>A file <code>prompts/&lt;name&gt;.md</code> in a source or in the org repo becomes
+    <code>ast prompt &lt;name&gt;</code>. <code>$ARGUMENTS</code> is replaced by the extra
+    words on the command line.</li>
+  <li>A line <code>{{include cards/some-file.md}}</code> is replaced by that file from the same
+    repo.</li>
+  <li><code>prompts/setup.md</code> and <code>prompts/adopt.md</code> are added under
+    "Steps from the org repo" to the built-in <code>setup</code> and <code>adopt</code>
+    prompts. An org uses them to add its own work, for example documentation patterns to
+    offer, or how to move projects from an older process.</li>
+</ul>
+
+<h2 id="cards">Cards</h2>
+<p>A card is a short reference file. An agent reads it only when the work calls for it, and
+decides from a one-line index entry. <code>ast</code> keeps that index for you:</p>
+<pre><code><span class="c">&lt;!-- CARDS.md --&gt;</span>
+<span class="c">&lt;!-- ast:cards:begin - written by ast from ast.lock; edits between the markers are lost --&gt;</span>
+- [agent-setup](cards/agent-setup.md) — adding, changing or updating a skill, command, script or card
+<span class="c">&lt;!-- ast:cards:end --&gt;</span></code></pre>
+<ul>
+  <li>The installed cards are listed between the two marker comments. Text outside the
+    markers is yours, and <code>ast</code> keeps it.</li>
+  <li>The first time a card is installed, <code>CLAUDE.md</code> (or <code>AGENTS.md</code>)
+    gets one <code>@CARDS.md</code> line, so the index loads in every session.</li>
+  <li>The text after the dash comes from the source repo's own index line. Without one,
+    <code>ast</code> uses the card's first paragraph.</li>
+</ul>
+
+<h2 id="safety">Safety rules</h2>
+<div class="grid">
+  <div class="card"><h3>Nothing moves by surprise</h3><p>Sources stay at their locked commit until <code>ast update</code>.</p></div>
+  <div class="card"><h3>Your edits are kept</h3><p>An edited tool, or a file that <code>ast</code> did not install, is never overwritten or deleted without <code>--force</code>.</p></div>
+  <div class="card"><h3>All or nothing</h3><p>A command that fails leaves <code>ast.toml</code> and <code>ast.lock</code> as they were. State files are written atomically.</p></div>
+  <div class="card"><h3>Stays in the project</h3><p>It writes nothing outside the project directory, except the repo cache in <code>~/.cache/ast</code>. Lock paths outside the project are refused.</p></div>
+  <div class="card"><h3>Copies files only</h3><p>It doesn't touch hooks in <code>settings.json</code>, MCP servers or plugins.</p></div>
+  <div class="card"><h3>Status you can script</h3><p><code>ast status</code> exits 1 when the local files differ from the lock, so CI can check the setup.</p></div>
+</div>
+
+<h2 id="commands">Commands</h2>
+<table>
+  <tr><th>Command</th><th>Does</th></tr>
+  <tr><td><code>ast init [--org]</code></td><td>Create <code>ast.toml</code>, or <code>ast-org.toml</code> for an org repo.</td></tr>
+  <tr><td><code>ast source add &lt;repo&gt; [--name N] [--ref R]</code> · <code>rm</code> · <code>list</code></td><td>Manage the repos that tools come from.</td></tr>
+  <tr><td><code>ast use &lt;org repo&gt; [--ref R] [--set S]</code> · <code>--remove</code></td><td>Import an org repo's sets, or stop using it.</td></tr>
+  <tr><td><code>ast select [set]</code></td><td>Select a set. With no name, list the sets.</td></tr>
+  <tr><td><code>ast list [-a]</code> · <code>--tree</code></td><td>Active tools and their state. <code>-a</code> also lists the available tools, and <code>--tree</code> shows the sets as a tree.</td></tr>
+  <tr><td><code>ast add</code> · <code>rm</code> <code>&lt;tool&gt;…</code></td><td>Add or remove tools in the project, or in a set with <code>--set S</code>.</td></tr>
+  <tr><td><code>ast disable</code> · <code>enable</code> <code>&lt;tool&gt;…</code></td><td>Turn a tool off or on, and keep it in the config.</td></tr>
+  <tr><td><code>ast status</code></td><td>Installed tools, local changes, pending changes and upstream updates.</td></tr>
+  <tr><td><code>ast sync</code></td><td>Make the installed files match <code>ast.toml</code> and <code>ast.lock</code>.</td></tr>
+  <tr><td><code>ast update [source]…</code></td><td>Resolve the refs again and reinstall.</td></tr>
+  <tr><td><code>ast set new &lt;name&gt; [--extends A,B]</code> · <code>rm</code> · <code>list</code></td><td>Manage the sets in an org repo.</td></tr>
+  <tr><td><code>ast prompt [name] [arg]…</code> (<code>ast ai</code>)</td><td>Print a prompt for a coding agent to follow.</td></tr>
+  <tr><td><code>ast help [command]</code></td><td>Show help.</td></tr>
+</table>
+<p>Global flags: <code>-C DIR</code> (run as if started in DIR), <code>--offline</code> (use only
+the cache), and <code>--org</code> (act on <code>ast-org.toml</code> when a directory has both
+files).</p>
+
+<footer>
+  ast is MIT licensed · <a href="https://github.com/epatel/ai-setup-tool">github.com/epatel/ai-setup-tool</a>
+  · example org repo <a href="https://github.com/epatel/ast-repo">epatel/ast-repo</a>
+</footer>
+</div>
+</body>
+</html>

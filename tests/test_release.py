@@ -31,3 +31,11 @@ def test_notes_are_empty_with_nothing_new(tmp_path):
     commit(repo, {"a": "1"})
     git(repo, "tag", "-a", "v0.1.0", "-m", "ast 0.1.0")
     assert release.notes(repo) == ""
+
+
+def test_the_guide_moves_to_the_new_version():
+    page = release.GUIDE.read_text()
+    current = release.VERSION.search((release.ROOT / "pyproject.toml").read_text()).group(1)
+    pinned = release.pin_guide(page, current, "9.9.9")
+    assert f"@v{current}" not in pinned and f">ast {current}<" not in pinned and f"· v{current}" not in pinned
+    assert pinned.count("ai-setup-tool@v9.9.9") == page.count(f"ai-setup-tool@v{current}") > 0

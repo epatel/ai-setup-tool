@@ -1,7 +1,7 @@
 """Cut a release: `make release V=0.2.0` (add DRY=1 to only show what would happen).
 
 Checks that main is clean and pushed, runs `make check`, sets the version in pyproject.toml
-and uv.lock, pins the README install lines to the new tag, then commits, tags, pushes and
+and uv.lock, pins the install lines in the README and the guide (docs/index.html) to the new tag, then commits, tags, pushes and
 creates the GitHub release. Its notes list the commits since the last release; edit them
 afterwards on GitHub (or `gh release edit`) if they need more words.
 """
@@ -17,6 +17,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INSTALL = re.compile(r"(git\+https://github\.com/epatel/ai-setup-tool)(@v[0-9][0-9.]*)?(?![\w@.-])")
 VERSION = re.compile(r'^version = "([^"]+)"', re.MULTILINE)
+GUIDE = ROOT / "docs" / "index.html"  # the GitHub Pages guide
+
+
+def pin_guide(text: str, current: str, new: str) -> str:
+    """The guide with its install lines pinned to the new tag and its version labels moved."""
+    text = INSTALL.sub(rf"\g<1>@v{new}", text)
+    return text.replace(f"AI setup tool · v{current}", f"AI setup tool · v{new}").replace(
+        f">ast {current}<", f">ast {new}<"
+    )
 
 
 def sh(*cmd: str, capture: bool = False, undo: str = "") -> str:
@@ -81,7 +90,9 @@ def main(argv: list[str]) -> None:
     text = notes()
     if not text:
         sys.exit("release: no commits since the last release; nothing to release")
-    print(f"release {current} -> {new}: pyproject.toml, uv.lock, {len(pins)} README install line(s) -> @{tag}")
+    print(
+        f"release {current} -> {new}: pyproject.toml, uv.lock, docs/index.html, {len(pins)} README install line(s) -> @{tag}"
+    )
     print(f"\nrelease notes:\n\n{text}")
     if dry:
         print(f"dry run: would run `make check`, commit 'Release {tag}', tag {tag}, push, and create the release")
@@ -90,6 +101,8 @@ def main(argv: list[str]) -> None:
     sh("make", "check")
     pyproject.write_text(VERSION.sub(f'version = "{new}"', pyproject.read_text(), count=1))
     readme.write_text(INSTALL.sub(rf"\g<1>@{tag}", readme_text))
+    if GUIDE.is_file():
+        GUIDE.write_text(pin_guide(GUIDE.read_text(), current, new))
     sh("uv", "lock", "--quiet")
     sh("git", "commit", "--quiet", "-am", f"Release {tag}")
     sh("git", "tag", "-a", tag, "-m", f"ast {new}")
