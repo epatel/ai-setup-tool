@@ -13,7 +13,7 @@ Code health (ai-health): 6.96 (warning) on 2026-12-05. Lowest: `cli.py` 3.61, `e
 | Make a change | 6.5 T | 8.5 T | C1: to try a flow by hand you had to build throwaway git repos yourself. C2: `make try` builds tool repo + org repo + project in 0.4 s and prints the steps; all steps tried. |
 | Check it | 8.5 T | | `make check` 13 s, 30 tests; one test with `make test T=…`. CI 4 jobs, ~25 s. |
 | Debug it | 7.0 T | | Errors are one line and mostly say what to do. A broken `ast.toml` (`version = [`) says "Unexpected character: '\x00' at line 1 col 0"; a bad repo shows the raw git command with its cache path. |
-| Ship it | 5.0 I | | No release steps or changelog; version only in `pyproject.toml`. README install takes `main`, so users get unreleased code, not v0.1.0. |
+| Ship it | 5.0 I | 8.3 T | C1: no release steps or changelog; version only in `pyproject.toml`. README install takes `main`, so users get unreleased code, not v0.1.0. C2: `make release V=x.y.z` does it all and pins the README; rehearsed against a local origin. |
 | Keep it healthy | 6.5 T | 7.5 T | C1: `ruff format` not enforced: 6 files differ, and `make format` rewrites the ast-managed `cards/standing-defaults.md`, which `ast status` then reports as modified. Dependabot covers Actions only. C2: installed copies excluded from ruff, format checked in `make lint` and CI. |
 | Work together | n/a | n/a | One developer. CI runs on pull requests. |
 
@@ -27,7 +27,7 @@ Priority = Frequency × Pain × Reach ÷ Cost. Each value is 1–3. **Cost** inc
 |---|---|---|---|---|---|---|---|---|---|
 | DX-1 | To try a change by hand (sync, org sets, blocked files) I must first build throwaway git repos myself, so I test too little | Make a change | asked, tried | 3 | 2 | 2 | 1 | 12 | done |
 | DX-2 | `make format` reformats 6 unrelated files, including an ast-managed card that `ast status` then calls modified; lint does not catch format drift | Keep it healthy | tried | 2 | 2 | 2 | 1 | 8 | done |
-| DX-3 | There are no release steps, and the README install takes `main`, so users get unreleased code | Ship it | inspected | 1 | 3 | 3 | 2 | 4.5 | open |
+| DX-3 | There are no release steps, and the README install takes `main`, so users get unreleased code | Ship it | inspected | 1 | 3 | 3 | 2 | 4.5 | done |
 | DX-4 | Some errors show internals, not what to fix: a broken `ast.toml` reports '\x00' at line 1, and git failures print the raw command and cache path | Debug it | tried | 1 | 1 | 2 | 1 | 2 | open |
 | DX-5 | A release retracted upstream (tag deleted) still wins `latest-tag`, because the repo cache never prunes tags | Ship it | tried | 1 | 3 | 3 | 1 | 9 | done |
 
@@ -36,6 +36,11 @@ Source: `asked`, `tried`, or `inspected`. Status: `open`, `picked`, `done`, or `
 ## History
 
 Newest entry first. Write a few lines for each entry.
+
+### 2026-12-05: one-command release (DX-3)
+- Problem → change: releasing was undocumented and the README installed `main`. `make release V=x.y.z` (`dev/release.py`) checks main is clean and pushed, runs `make check`, bumps `pyproject.toml` and `uv.lock`, pins the README install lines to the tag, then commits, tags, pushes and creates the GitHub release with generated notes. `DRY=1` only shows the plan. The developer chose pinned installs.
+- Before → after: ~7 manual steps from memory → 1 command, 15 s (T, rehearsed in a clone with a local origin and a fake `gh`; it also refused once when lint failed). The README stays on `main` until the first `make release`, so it never points at a tag that does not exist.
+- New for developers to know or do: `make release` (a menu entry), and after each release, pin `../ai-setup/site/setup-ast` by hand (the script reminds).
 
 ### 2026-12-05: no more format drift (DX-2)
 - Problem → change: `make format` reformatted 6 unrelated files, including the ast-managed `cards/standing-defaults.md`, and lint did not catch drift. `.claude/` and `cards/` are now excluded from ruff, the code was formatted once, and `ruff format --check` runs in `make lint` and CI.

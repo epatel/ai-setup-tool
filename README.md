@@ -189,6 +189,7 @@ make setup    # uv sync into .venv/ (uv fetches Python 3.11.4+ if needed)
 make check    # lint + tests; run before committing
 make link    # put this checkout's ast on your PATH: ~/.local/bin/ast -> .venv/bin/ast
 make try     # build a throwaway tool repo, org repo and project, and print what to try
+make release V=0.2.0   # check, bump, pin the README install to the tag, tag, push, GitHub release (DRY=1 first)
 ```
 
 ## License

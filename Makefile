@@ -15,16 +15,17 @@ menu:
 	echo "8 make unlink               - remove that link"
 	echo "9 make status               - ast status for this repo's own agent tools"
 	echo "10 make update               - update this repo's own agent tools (ast update)"
-	echo "11 make build               - build the wheel and sdist into dist/"
-	echo "12 make clean               - remove dist/ and caches (keeps .venv)"
-	echo "13 make update_phony        - update .PHONY in Makefile"
+	echo "11 make release             - cut a release: make release V=0.2.0 (DRY=1 to only show what would happen)"
+	echo "12 make build               - build the wheel and sdist into dist/"
+	echo "13 make clean               - remove dist/ and caches (keeps .venv)"
+	echo "14 make update_phony        - update .PHONY in Makefile"
 
 select:
 	read -p ">>> " P ; "$(MAKE)" --no-print-directory menu | grep "^$$P " | cut -d ' ' -f2-3 | bash
 
 .SILENT:
 
-.PHONY: info menu select help setup test lint format check try link unlink status update build clean update_phony 
+.PHONY: info menu select help setup test lint format check try link unlink status update release build clean update_phony 
 
 help: menu
 
@@ -62,6 +63,9 @@ status:
 
 update:
 	uv run ast update
+
+release:
+	uv run python dev/release.py $(V) $(if $(DRY),--dry-run)
 
 build:
 	uv build
