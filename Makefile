@@ -10,20 +10,21 @@ menu:
 	echo "3 make lint                 - check the code with ruff"
 	echo "4 make format               - format the code with ruff"
 	echo "5 make check                - lint + tests; run before committing"
-	echo "6 make link                 - link this checkout's ast into ~/.local/bin (BIN=dir to change)"
-	echo "7 make unlink               - remove that link"
-	echo "8 make status               - ast status for this repo's own agent tools"
-	echo "9 make update               - update this repo's own agent tools (ast update)"
-	echo "10 make build               - build the wheel and sdist into dist/"
-	echo "11 make clean               - remove dist/ and caches (keeps .venv)"
-	echo "12 make update_phony        - update .PHONY in Makefile"
+	echo "6 make try                  - build a throwaway sandbox (tool repo, org repo, project) to try ast by hand (DIR=path)"
+	echo "7 make link                 - link this checkout's ast into ~/.local/bin (BIN=dir to change)"
+	echo "8 make unlink               - remove that link"
+	echo "9 make status               - ast status for this repo's own agent tools"
+	echo "10 make update               - update this repo's own agent tools (ast update)"
+	echo "11 make build               - build the wheel and sdist into dist/"
+	echo "12 make clean               - remove dist/ and caches (keeps .venv)"
+	echo "13 make update_phony        - update .PHONY in Makefile"
 
 select:
 	read -p ">>> " P ; "$(MAKE)" --no-print-directory menu | grep "^$$P " | cut -d ' ' -f2-3 | bash
 
 .SILENT:
 
-.PHONY: info menu select help setup test lint format check link unlink status update build clean update_phony 
+.PHONY: info menu select help setup test lint format check try link unlink status update build clean update_phony 
 
 help: menu
 
@@ -40,6 +41,9 @@ format:
 	uv run ruff format .
 
 check: lint test
+
+try:
+	uv run python dev/sandbox.py $(DIR)
 
 link:
 	test -x .venv/bin/ast || uv sync

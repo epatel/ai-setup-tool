@@ -188,6 +188,7 @@ make          # numbered menu of every action; type a number to run it
 make setup    # uv sync into .venv/ (uv fetches Python 3.11.4+ if needed)
 make check    # lint + tests; run before committing
 make link    # put this checkout's ast on your PATH: ~/.local/bin/ast -> .venv/bin/ast
+make try     # build a throwaway tool repo, org repo and project, and print what to try
 ```
 
 ## License

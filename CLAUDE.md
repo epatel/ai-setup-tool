@@ -18,6 +18,7 @@ This repo manages its own skills with `ast`: see `ast.toml`, `ast.lock` and `.cl
 - Lint: `make lint` — format: `make format` — both lint and tests: `make check`
 - All actions: `make menu` (plain `make` also prompts for a number, so do not run it unattended)
 - Run the tool from the working tree: `uv run ast <command>`
+- Try it by hand: `make try` builds a throwaway tool repo, org repo and project (`dev/sandbox.py`)
 - Use it from anywhere: `make link` (symlinks `~/.local/bin/ast` to `.venv/bin/ast`)
 
 Project setup lives in setup-todo-list.md. Don't run setup doctor unless asked; suggest it if a failure looks like missing tooling.
