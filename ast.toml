@@ -16,4 +16,5 @@ add = [
     "agent-skills:skill/review-agentic-setup",
     "project-setup:skill/project-setup",
     "agent-skills:skill/ste-writing",
+    "agent-skills:skill/dx-boost",
 ]

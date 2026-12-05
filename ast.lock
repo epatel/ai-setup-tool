@@ -21,6 +21,13 @@
       "path": "double-check",
       "tree": "d8db7df70f2b4920a8e6f3335137ed68784d6f03"
     },
+    "agent-skills:skill/dx-boost": {
+      "commit": "a9c4ae7e568951e04005ea3e4cf0e50953d7494a",
+      "dest": ".claude/skills/dx-boost",
+      "hash": "sha256:da1d6ab53b1f567e14ed3fc6391eebed8606c0afc3004cc43a072923bddd01f7",
+      "path": "dx-boost",
+      "tree": "5e4ce0da31a6989aff61ee11bafc55a495255428"
+    },
     "agent-skills:skill/makefile-actions": {
       "commit": "6799e3dc4d3e59dbb08eabab458ecc9c2278a406",
       "dest": ".claude/skills/makefile-actions",
