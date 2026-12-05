@@ -67,4 +67,6 @@ outside a project, where only the built-ins exist.
 
 `gitrepo.Repo` keeps one bare clone per URL under `~/.cache/ast/repos/` and reads it with
 `ls-tree`, `rev-parse`, `show` and `archive`. Nothing is ever checked out. A URL is fetched
-at most once per process (`_fetched`); tests clear that set between CLI calls.
+at most once per process (`_fetched`); tests clear that set between CLI calls. A fetch mirrors
+branches and tags with explicit refspecs, so tags deleted upstream are pruned (`--tags` alone
+never prunes them, and `latest-tag` would keep picking a retracted release).

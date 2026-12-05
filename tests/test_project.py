@@ -1,6 +1,6 @@
 import json
 
-from conftest import commit
+from conftest import commit, git
 
 
 def lock(project):
@@ -126,6 +126,24 @@ def test_latest_tag_follows_releases_not_main(ast, project, source):
     code, out, _ = ast(project, "update", "tools")
     assert code == 0 and "v2026.1.10" in out and skill.read_text() == "alpha next\n"
 
+
+def test_a_tag_deleted_or_moved_upstream_is_not_used(ast, project, source):
+    commit(source, {"alpha/SKILL.md": "alpha good\n"}, tag="v1.0")
+    commit(source, {"alpha/SKILL.md": "alpha bad\n"}, tag="v1.1")
+    ast(project, "source", "add", "../tools", "--ref", "latest-tag")
+    ast(project, "add", "alpha")
+    skill = project / ".claude/skills/alpha/SKILL.md"
+    assert skill.read_text() == "alpha bad\n"
+
+    git(source, "tag", "-d", "v1.1")  # the release is retracted
+    code, _, _ = ast(project, "update", "tools")
+    assert code == 0 and skill.read_text() == "alpha good\n"
+    assert lock(project)["sources"]["tools"]["label"] == "v1.0"
+
+    commit(source, {"alpha/SKILL.md": "alpha fixed\n"})
+    git(source, "tag", "-f", "v1.0")  # a tag that moves is followed
+    ast(project, "update", "tools")
+    assert skill.read_text() == "alpha fixed\n"
 
 def test_errors_are_explained(ast, project, source, tmp_path):
     assert ast(tmp_path, "list")[0] == 2

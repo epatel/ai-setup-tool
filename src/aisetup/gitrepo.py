@@ -86,9 +86,10 @@ class Repo:
         self._ensure()
         if self.offline or self.url in _fetched:
             return
+        # An explicit tag refspec, not --tags: only then does --prune drop tags deleted upstream.
         _git(
-            "fetch", "--quiet", "--prune", "--tags", "--force", "origin",
-            "+refs/heads/*:refs/heads/*",
+            "fetch", "--quiet", "--prune", "--force", "origin",
+            "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
             git_dir=self.dir,
         )  # fmt: skip
         _fetched.add(self.url)

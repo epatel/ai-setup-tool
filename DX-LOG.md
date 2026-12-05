@@ -29,13 +29,18 @@ Priority = Frequency × Pain × Reach ÷ Cost. Each value is 1–3. **Cost** inc
 | DX-2 | `make format` reformats 6 unrelated files, including an ast-managed card that `ast status` then calls modified; lint does not catch format drift | Keep it healthy | tried | 2 | 2 | 2 | 1 | 8 | open |
 | DX-3 | There are no release steps, and the README install takes `main`, so users get unreleased code | Ship it | inspected | 1 | 3 | 3 | 2 | 4.5 | open |
 | DX-4 | Some errors show internals, not what to fix: a broken `ast.toml` reports '\x00' at line 1, and git failures print the raw command and cache path | Debug it | tried | 1 | 1 | 2 | 1 | 2 | open |
-| DX-5 | A release retracted upstream (tag deleted) still wins `latest-tag`, because the repo cache never prunes tags | Ship it | tried | 1 | 3 | 3 | 1 | 9 | open |
+| DX-5 | A release retracted upstream (tag deleted) still wins `latest-tag`, because the repo cache never prunes tags | Ship it | tried | 1 | 3 | 3 | 1 | 9 | done |
 
 Source: `asked`, `tried`, or `inspected`. Status: `open`, `picked`, `done`, or `dropped` (with the reason in History).
 
 ## History
 
 Newest entry first. Write a few lines for each entry.
+
+### 2026-12-05: retracted tags are pruned (DX-5)
+- Problem → change: the repo cache kept tags deleted upstream, so `latest-tag` could keep picking a retracted release. `gitrepo.fetch` now uses an explicit `+refs/tags/*:refs/tags/*` refspec, which `--prune` honours.
+- Before → after: deleted tag still installed → next `ast update` moves to the newest remaining tag (T, new test also covers a moved tag).
+- New for developers to know or do: nothing.
 
 ### 2026-12-05: `make try` sandbox (DX-1)
 - Problem → change: trying a flow by hand meant building a tool repo, an org repo and a project by hand. `make try` (`dev/sandbox.py`) builds all three with this checkout's `ast` and prints what to try; a smoke test keeps the printed steps working.
