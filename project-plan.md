@@ -16,13 +16,13 @@ publish named sets of tools from one repo, and projects select a set and adjust 
 - [x] M2 — Org repos: `ast use`, `ast select`, sets with extends/exclude, org-mode commands.
 - [x] M3 — This repo uses `ast` for its own skills and the ai.memention.net/setup patterns.
 - [x] M4 — Publish: MIT license, release v0.1.0 tagged, install from GitHub verified.
-  v0.2.0–v0.2.2 released 2026-12-05 with `make release`; installs pin the release tag.
+  v0.2.0–v0.3.0 released 2026-12-05 with `make release`; installs pin the release tag.
 - [ ] M5 — Replace the ai.memention.net/setup process with `ast` + `epatel/ast-repo`. An
       agent is still started by a URL; the page tells it to install `ast` and follow
       `ast prompt setup epatel/ast-repo`.
   - [ ] M5.1 — Bootstrap page (ADOPT.md style): check for `ast`, install with consent,
         run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
-        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.2.2. Not yet
+        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.3.0. Not yet
         tried end to end on a real project.
   - [x] M5.2 — `ast-repo`'s `default` set leaves what /setup leaves: review-agentic-setup,
         the agent-setup card, the agent-docs checker script + command. Pattern cards are in
@@ -39,7 +39,7 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         `prompts/adopt.md`. In `ast-repo` that maps a /setup record onto `ast` (default set,
         applied skills, copied cards), keeps `declined` as a comment line in `ast.toml`, and
         removes `.claude/agent-setup.json`. The setup runs it when it finds the record.
-        Needs ast 0.3.0. Rehearsed on a clone of `steely` from before its switch.
+        Released in ast 0.3.0. Rehearsed on a clone of `steely` from before its switch.
   - [ ] M5.7 — Tag `ast-repo` (it has no tags yet), run the whole flow on one real project,
         then switch /setup. `make try` gives a local rehearsal of the ast side first.
         `steely` was switched from /setup to `ast` by hand on 2026-12-05 (default set +
@@ -80,19 +80,20 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 38 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 39 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
-release v0.2.2 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
+release v0.3.0 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
 state files are written atomically, tags deleted upstream are pruned from the repo cache,
 and messages name the way out (old → new tag on update, how to clear a blocked change,
 plain-word TOML and git errors). `make try` builds a throwaway tool repo, org repo and
 project to try `ast` by hand. This repo's skills come from `epatel/agent-skills`
 (v2026.12.05, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
 audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
-to 4 are done, step 1 is live as a trial (pinned to v0.2.2), and `ast-repo`'s setup steps
+to 4 are done, step 1 is live as a trial (pinned to v0.3.0), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
 `steely` is the first real project on `ast`, switched by hand from a /setup run. Next:
-M5.7 (an agent run of `setup-ast`). M5.6 is built and needs the v0.3.0 release.
+M5.7 (an agent run of `setup-ast`). M5.6 is live: `setup-ast` moves /setup projects to
+`ast` with `ast prompt adopt epatel/ast-repo`.
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
