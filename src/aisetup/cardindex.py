@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .fsutil import write_atomic
+
 INDEX_FILE = "CARDS.md"
 IMPORT = f"@{INDEX_FILE}"
 BEGIN = "<!-- ast:cards:begin - written by ast from ast.lock; edits between the markers are lost -->"
@@ -74,7 +76,7 @@ def write_index(root: Path, cards: list[tuple[str, str, str]]) -> list[tuple[str
     else:
         new = old.rstrip("\n") + "\n\n" + block + "\n" if cards else None
     if new is not None and new != old:
-        path.write_text(new)
+        write_atomic(path, new)
         done.append(("indexed", INDEX_FILE))
     if not cards:
         return done
@@ -84,9 +86,9 @@ def write_index(root: Path, cards: list[tuple[str, str, str]]) -> list[tuple[str
         return done
     if hosts:
         host = hosts[0]
-        host.write_text(host.read_text().rstrip("\n") + f"\n\n## Cards\n\n{IMPORT}\n")
+        write_atomic(host, host.read_text().rstrip("\n") + f"\n\n## Cards\n\n{IMPORT}\n")
     else:
         host = root / "CLAUDE.md"
-        host.write_text(f"## Cards\n\n{IMPORT}\n")
+        write_atomic(host, f"## Cards\n\n{IMPORT}\n")
     done.append(("linked", f"{host.name} (added {IMPORT})"))
     return done

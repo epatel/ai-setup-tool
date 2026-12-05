@@ -84,3 +84,40 @@ def test_help_command(ast, tmp_path):
     assert code == 0 and "usage: ast update" in out
     code, _, err = ast(tmp_path, "help", "nope")
     assert code == 2 and "unknown command 'nope'" in err
+
+
+def test_check_inside_accepts_project_paths_and_refuses_the_rest(tmp_path):
+    from aisetup.fsutil import check_inside
+
+    (tmp_path / "out").mkdir()
+    root = tmp_path / "proj"
+    (root / ".claude").mkdir(parents=True)
+    (root / "link").symlink_to(tmp_path / "out", target_is_directory=True)
+    (root / "file-link").symlink_to(tmp_path / "out")  # the path itself may be a link
+    for ok in ("cards/x.md", ".claude/skills/a", "file-link", "new/dir/x"):
+        check_inside(root, ok, "t")
+    for bad in ("", ".", "..", "../x", "a/../../x", "/etc/passwd", "link/x"):
+        with pytest.raises(AstError, match="outside the project"):
+            check_inside(root, bad, "t")
+
+
+def test_write_atomic_replaces_whole_file_and_keeps_mode(tmp_path, monkeypatch):
+    import os
+
+    from aisetup import fsutil
+
+    path = tmp_path / "ast.lock"
+    fsutil.write_atomic(path, "one\n")
+    assert path.read_text() == "one\n"
+    os.chmod(path, 0o640)
+    fsutil.write_atomic(path, "two\n")
+    assert path.read_text() == "two\n" and path.stat().st_mode & 0o777 == 0o640
+
+    def boom(*a):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(fsutil.os, "replace", boom)
+    with pytest.raises(OSError):
+        fsutil.write_atomic(path, "three\n")
+    assert path.read_text() == "two\n"
+    assert [p.name for p in tmp_path.iterdir()] == ["ast.lock"]  # no temp file left behind

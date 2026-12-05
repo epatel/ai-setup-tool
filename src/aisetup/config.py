@@ -9,6 +9,7 @@ import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
 from .errors import AstError
+from .fsutil import write_atomic
 
 PROJECT_FILE = "ast.toml"
 ORG_FILE = "ast-org.toml"
@@ -97,7 +98,7 @@ class _Config:
         return self.doc.unwrap()
 
     def save(self) -> None:
-        self.path.write_text(tomlkit.dumps(self.doc))
+        write_atomic(self.path, tomlkit.dumps(self.doc))
 
     def _child(self, key: str, name: str | None = None):
         """Get or create the table `[key]`, or `[key.name]` when a name is given."""

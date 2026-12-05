@@ -15,6 +15,7 @@ from .cardindex import SOURCE_INDEX_FILES, source_triggers, summary, write_index
 from .catalog import Tool, discover
 from .config import ORG_FILE, OrgConfig, ProjectConfig, migrate, resolve_set
 from .errors import AstError
+from .fsutil import check_inside, write_atomic
 from .gitrepo import Repo, is_local, normalize_repo
 
 LOCK_FILE = "ast.lock"
@@ -45,7 +46,7 @@ class Lock:
         data = {"version": len(LOCK_MIGRATIONS) + 1, "sources": self.sources, "tools": self.tools}
         if self.org:
             data["org"] = self.org
-        self.path.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        write_atomic(self.path, json.dumps(data, indent=2, sort_keys=True) + "\n")
 
 
 @dataclass
@@ -216,6 +217,13 @@ def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
     blocked: list[tuple[str, str]] = []
     tools: dict[str, dict] = {}
 
+    # Check every path before touching anything: the plan's come from source repos, the
+    # lock's from a committed file someone may have edited.
+    for tool_id, entry in lock.tools.items():
+        check_inside(root, entry["dest"], f"{tool_id} in {LOCK_FILE}")
+    for tool_id, tool in plan.tools.items():
+        check_inside(root, tool.dest, tool_id)
+
     for tool_id, entry in lock.tools.items():
         wanted = plan.tools.get(tool_id)
         if wanted and wanted.dest == entry["dest"]:
@@ -236,8 +244,6 @@ def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
                     continue
                 entry = None
             dest, tree, src = root / tool.dest, plan.trees[tool_id], plan.sources[tool.source]
-            if root.resolve() not in dest.resolve().parents:
-                raise AstError(f"{tool_id} would install outside the project: {tool.dest}")
             if entry:
                 state = installed_state(root, entry)
                 if entry["tree"] == tree and state == "ok":

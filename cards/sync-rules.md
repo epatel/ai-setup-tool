@@ -50,7 +50,11 @@ planned content, so a source can improve its index line without changing the car
 - A blocked tool keeps its old lock entry, so the next run sees the same situation. The
   command still applies everything else and exits 1.
 - Removing a tool also removes parent directories it leaves empty, up to the project root.
-- Every destination must resolve inside the project root.
+- Every destination, in the plan and in the lock, must be inside the project root. All of
+  them are checked before anything is removed or written (`fsutil.check_inside`): the
+  lock is a committed file, so a hand-edited `dest` must not reach outside the project.
+- `ast.toml`, `ast-org.toml`, `ast.lock` and the card index are written atomically
+  (temporary file + rename), so a crash never leaves half a file.
 - Two wanted tools that map to the same destination are an error before anything is written.
 - Files are exported with `git archive` and extracted with tarfile's `data` filter, into a
   temporary directory, then moved into place.

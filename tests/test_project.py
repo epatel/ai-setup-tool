@@ -195,3 +195,22 @@ def test_prompt_prints_instructions_for_an_agent(ast, project, source, tmp_path)
     assert "Tidy the docs folder now." in out and "How we name things." in out and "{{include" not in out
     code, _, err = ast(project, "prompt", "nope")
     assert code == 2 and "unknown prompt 'nope'" in err and "tidy" in err
+
+
+def test_sync_refuses_a_lock_path_outside_the_project(ast, project, source, tmp_path):
+    ast(project, "source", "add", "../tools")
+    ast(project, "add", "alpha")
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (victim / "keep.txt").write_text("keep\n")
+    (tmp_path / "elsewhere").mkdir()
+    (project / "linked").symlink_to(tmp_path / "elsewhere", target_is_directory=True)
+    data = lock(project)
+    for dest in ("../victim", "linked/victim", str(victim)):
+        data["tools"]["tools:skill/ghost"] = dict(data["tools"]["tools:skill/alpha"], dest=dest)
+        (project / "ast.lock").write_text(json.dumps(data))
+        before = (project / "ast.lock").read_text()
+        code, _, err = ast(project, "sync", "--force")
+        assert code != 0 and "outside the project" in err, dest
+        assert (victim / "keep.txt").read_text() == "keep\n"
+        assert (project / "ast.lock").read_text() == before  # nothing written either
