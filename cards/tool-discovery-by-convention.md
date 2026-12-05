@@ -50,6 +50,7 @@ path.
   an MCP server).
 - Two kinds need the same destination directory.
 
-Adding a kind: add it to `DESTS` and to the discovery roots, extend the table in the README
-and here. If a destination pattern ever changes, `engine.apply` already handles a locked
+Adding a kind: add it to `DESTS`, and add a row per folder to `catalog._PLACES` (kind, folder,
+and a reader such as `_markdown` that turns a path into a name). Rows earlier in `_PLACES`
+win when a name appears twice. Extend the table in the README and here. If a destination pattern ever changes, `engine.apply` already handles a locked
 tool whose `dest` differs from the new one by removing the old location first.

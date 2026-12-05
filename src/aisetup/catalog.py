@@ -16,14 +16,36 @@ DESTS = {
     "card": "cards/{name}.md",
 }
 
-# Places a source repo may keep tools, in order of precedence when a name appears twice.
-_SKILL_ROOTS = ("", "skills/", ".claude/skills/")
-_FILE_ROOTS = {
-    "agent": ("agents/", ".claude/agents/"),
-    "command": ("commands/", ".claude/commands/"),
-    "script": ("scripts/",),
-    "card": ("cards/",),
-}
+
+def _skill(root: str, rest: str) -> tuple[str, str] | None:
+    """`<name>/SKILL.md` under the root: the tool is the whole directory."""
+    parts = rest.split("/")
+    return (parts[0], root + parts[0]) if len(parts) == 2 and parts[1] == "SKILL.md" else None
+
+
+def _markdown(root: str, rest: str) -> tuple[str, str] | None:
+    """`<name>.md` directly under the root."""
+    return (rest[:-3], root + rest) if "/" not in rest and rest.endswith(".md") else None
+
+
+def _any_file(root: str, rest: str) -> tuple[str, str] | None:
+    """Any file directly under the root, named with its extension."""
+    return (rest, root + rest) if "/" not in rest else None
+
+
+# Places a source repo may keep tools, in order of precedence when a name appears twice:
+# (kind, folder, how a file path under that folder names a tool and its path).
+_PLACES = (
+    ("skill", "", _skill),
+    ("skill", "skills/", _skill),
+    ("skill", ".claude/skills/", _skill),
+    ("agent", "agents/", _markdown),
+    ("agent", ".claude/agents/", _markdown),
+    ("command", "commands/", _markdown),
+    ("command", ".claude/commands/", _markdown),
+    ("script", "scripts/", _any_file),
+    ("card", "cards/", _markdown),
+)
 
 
 @dataclass(frozen=True)
@@ -50,30 +72,19 @@ class Tool:
         return cls(source, kind, name)
 
 
+def _visible(name: str) -> bool:
+    """Empty names and dot-names (`.hidden`, `.md` alone) are not tools."""
+    return bool(name) and not name.startswith(".")
+
+
 def discover(source: str, files: list[str]) -> list[Tool]:
     """List the tools in a repo, given the paths of all its files."""
     found: dict[tuple[str, str], Tool] = {}
-
-    def offer(kind: str, name: str, path: str) -> None:
-        if name and not name.startswith("."):
-            found.setdefault((kind, name), Tool(source, kind, name, path))
-
-    for root in _SKILL_ROOTS:
+    for kind, root, read in _PLACES:
         for f in files:
-            rest = f[len(root) :] if f.startswith(root) else ""
-            parts = rest.split("/")
-            if len(parts) == 2 and parts[1] == "SKILL.md":
-                offer("skill", parts[0], root + parts[0])
-    for kind, roots in _FILE_ROOTS.items():
-        for root in roots:
-            for f in files:
-                rest = f[len(root) :] if f.startswith(root) else ""
-                if not rest or "/" in rest:
-                    continue
-                if kind == "script":
-                    offer(kind, rest, f)
-                elif rest.endswith(".md"):
-                    offer(kind, rest[:-3], f)
+            hit = read(root, f[len(root) :]) if f.startswith(root) else None
+            if hit and _visible(hit[0]):
+                found.setdefault((kind, hit[0]), Tool(source, kind, *hit))
     return sorted(found.values(), key=lambda t: t.id)
 
 
@@ -85,10 +96,7 @@ def match(catalog: dict[str, Tool], query: str) -> Tool:
     kind, sep, name = rest.partition("/")
     if not sep:
         kind, name = "", rest
-    hits = [
-        t for t in catalog.values()
-        if t.name == name and (not source or t.source == source) and (not kind or t.kind == kind)
-    ]  # fmt: skip
+    hits = [t for t in catalog.values() if _fits(t, source, kind, name)]
     if len(hits) == 1:
         return hits[0]
     if hits:
@@ -97,6 +105,13 @@ def match(catalog: dict[str, Tool], query: str) -> Tool:
     close = difflib.get_close_matches(name, sorted({t.name for t in catalog.values()}), n=3)
     hint = f" (did you mean {', '.join(close)}?)" if close else " (see `ast list --available`)"
     raise AstError(f"no tool matches '{query}'{hint}")
+
+
+def _fits(tool: Tool, source: str, kind: str, name: str) -> bool:
+    """The tool has this name, and this source and kind where the query gives them."""
+    if tool.name != name:
+        return False
+    return (not source or tool.source == source) and (not kind or tool.kind == kind)
 
 
 def resolve_id(query: str, catalog: dict[str, Tool], known: set[str]) -> str:
