@@ -1,8 +1,8 @@
 {
   "sources": {
     "agent-skills": {
-      "commit": "a9c4ae7e568951e04005ea3e4cf0e50953d7494a",
-      "label": "v2026.12.05",
+      "commit": "ad8dcb5df1e45b86cd334bd045a834eb76584c82",
+      "label": "v2026.12.05.2",
       "ref": "latest-tag",
       "repo": "https://github.com/epatel/agent-skills.git"
     },
@@ -36,11 +36,11 @@
       "tree": "140194788df83889090e91d8051c7201bb30eefa"
     },
     "agent-skills:skill/review-agentic-setup": {
-      "commit": "6799e3dc4d3e59dbb08eabab458ecc9c2278a406",
+      "commit": "ad8dcb5df1e45b86cd334bd045a834eb76584c82",
       "dest": ".claude/skills/review-agentic-setup",
-      "hash": "sha256:97cf4bf28c78c7bf498b2887b2b3a444e0fee69d43c1555b319325a964779fa3",
+      "hash": "sha256:d08b3de25ccfd72280083973178348e48687deb9b0ca222a8e8257dfdc0b6e3d",
       "path": "review-agentic-setup",
-      "tree": "2c9c2df21713be6d2bf482ee0c0d6bbea268a3c9"
+      "tree": "1d36b0551513c9f9867842bbb2dfa464a3978468"
     },
     "agent-skills:skill/ste-writing": {
       "commit": "6799e3dc4d3e59dbb08eabab458ecc9c2278a406",
