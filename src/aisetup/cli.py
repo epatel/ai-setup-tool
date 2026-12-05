@@ -58,19 +58,23 @@ def load_project(args) -> tuple[ProjectConfig, Lock]:
 def sync(cfg: ProjectConfig, lock: Lock, args, refresh: bool | set[str] = False) -> int:
     """Apply the config to the project's files, then save config and lock."""
     plan = build_plan(cfg, lock, refresh=refresh, offline=args.offline)
-    before = {name: s.get("commit") for name, s in lock.sources.items()}
+    before = {name: (s.get("commit"), s.get("label")) for name, s in lock.sources.items()}
     actions, blocked = apply(plan, cfg.root, lock, force=getattr(args, "force", False))
     cfg.save()
     lock.save()
     for src in plan.sources.values():
-        old = before.get(src.name)
+        old, old_label = before.get(src.name, (None, None))
         if old and old != src.commit:
-            print(f"{src.name}: {old[:7]} -> {src.label} ({src.commit[:7]})")
+            was = f"{old_label} ({old[:7]})" if old_label else old[:7]
+            print(f"{src.name}: {was} -> {src.label} ({src.commit[:7]})")
     for verb, tool_id in actions:
         note = "  (local changes kept)" if verb == "modified" else ""
         print(f"{verb:<10} {tool_id}{note}")
     for tool_id, why in blocked:
-        print(f"blocked    {tool_id}: {why} (use --force to overwrite)", file=sys.stderr)
+        way_out = (
+            "undo the edit, or use --force to discard it" if "local changes" in why else "use --force to overwrite"
+        )
+        print(f"blocked    {tool_id}: {why} ({way_out})", file=sys.stderr)
     if not actions and not blocked:
         print("up to date")
     return 1 if blocked else 0
@@ -446,7 +450,14 @@ def cmd_status(args) -> int:
     if changes or plan.missing:
         drift = True
         print("pending (run `ast sync`):")
-        table([list(c) for c in changes] + [["not found", t] for t in plan.missing])
+        rows = []
+        for verb, tool_id in changes:
+            entry = lock.tools.get(tool_id)
+            stuck = verb != "install" and entry and installed_state(root, entry) == "modified"
+            rows.append(
+                [verb, tool_id, "blocked: local changes (undo the edit, or `ast sync --force`)" if stuck else ""]
+            )
+        table(rows + [["not found", t, ""] for t in plan.missing])
     if not args.offline:
         try:
             fresh = build_plan(cfg, lock, refresh=True, strict=False)

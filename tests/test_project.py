@@ -1,4 +1,5 @@
 import json
+import re
 
 from conftest import commit, git
 
@@ -233,3 +234,23 @@ def test_sync_refuses_a_lock_path_outside_the_project(ast, project, source, tmp_
         assert code != 0 and "outside the project" in err, dest
         assert (victim / "keep.txt").read_text() == "keep\n"
         assert (project / "ast.lock").read_text() == before  # nothing written either
+
+
+def test_update_names_the_old_version_too(ast, project, source):
+    commit(source, {"alpha/SKILL.md": "alpha 1\n"}, tag="v1.0")
+    ast(project, "source", "add", "../tools", "--ref", "latest-tag")
+    ast(project, "add", "alpha")
+    commit(source, {"alpha/SKILL.md": "alpha 2\n"}, tag="v1.1")
+    _, out, _ = ast(project, "update", "tools")
+    assert re.search(r"^tools: v1\.0 \([0-9a-f]{7}\) -> v1\.1 \([0-9a-f]{7}\)$", out, re.MULTILINE)
+
+
+def test_a_blocked_change_names_the_way_out(ast, project, source):
+    ast(project, "source", "add", "../tools")
+    ast(project, "add", "alpha", "reviewer")
+    (project / ".claude/agents/reviewer.md").write_text("my edit\n")
+    code, _, err = ast(project, "rm", "reviewer")
+    assert code == 1 and "undo the edit, or use --force to discard it" in err
+    code, out, _ = ast(project, "status")
+    row = next(line for line in out.splitlines() if "remove" in line and "tools:agent/reviewer" in line)
+    assert "blocked: local changes" in row and "ast sync --force" in row

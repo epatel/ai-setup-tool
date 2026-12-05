@@ -12,7 +12,7 @@ Code health (ai-health): 6.96 (warning) on 2026-12-05. Lowest: `cli.py` 3.61, `e
 | Understand the code | 8.0 I | | CLAUDE.md, cards index, architecture card, project plan. `cli.py` is 596 LoC (ai-health 3.61). |
 | Make a change | 6.5 T | 8.5 T | C1: to try a flow by hand you had to build throwaway git repos yourself. C2: `make try` builds tool repo + org repo + project in 0.4 s and prints the steps; all steps tried. |
 | Check it | 8.5 T | | `make check` 13 s, 30 tests; one test with `make test T=…`. CI 4 jobs, ~25 s. |
-| Debug it | 7.0 T | | Errors are one line and mostly say what to do. A broken `ast.toml` (`version = [`) says "Unexpected character: '\x00' at line 1 col 0"; a bad repo shows the raw git command with its cache path. |
+| Debug it | 7.0 T | 7.5 T | C1: errors are one line and mostly say what to do. A broken `ast.toml` (`version = [`) says "Unexpected character: '\x00' at line 1 col 0"; a bad repo shows the raw git command with its cache path. C2: `update` shows old → new tag; blocked lines and `status` name the way out. |
 | Ship it | 5.0 I | 8.3 T | C1: no release steps or changelog; version only in `pyproject.toml`. README install takes `main`, so users get unreleased code, not v0.1.0. C2: `make release V=x.y.z` does it all and pins the README; rehearsed against a local origin. |
 | Keep it healthy | 6.5 T | 7.5 T | C1: `ruff format` not enforced: 6 files differ, and `make format` rewrites the ast-managed `cards/standing-defaults.md`, which `ast status` then reports as modified. Dependabot covers Actions only. C2: installed copies excluded from ruff, format checked in `make lint` and CI. |
 | Work together | n/a | n/a | One developer. CI runs on pull requests. |
@@ -30,12 +30,19 @@ Priority = Frequency × Pain × Reach ÷ Cost. Each value is 1–3. **Cost** inc
 | DX-3 | There are no release steps, and the README install takes `main`, so users get unreleased code | Ship it | inspected | 1 | 3 | 3 | 2 | 4.5 | done |
 | DX-4 | Some errors show internals, not what to fix: a broken `ast.toml` reports '\x00' at line 1, and git failures print the raw command and cache path | Debug it | tried | 1 | 1 | 2 | 1 | 2 | open |
 | DX-5 | A release retracted upstream (tag deleted) still wins `latest-tag`, because the repo cache never prunes tags | Ship it | tried | 1 | 3 | 3 | 1 | 9 | done |
+| DX-6 | `ast update` prints the old version as a bare hash (`097ac9b -> v1.1`) though `status` just called it `v1.0` | Debug it | tried | 2 | 1 | 3 | 1 | 6 | done |
+| DX-7 | After a blocked removal, `status` says "run `ast sync`", but that only blocks again; the way out (undo the edit, or `--force`) is not named | Debug it | tried | 2 | 2 | 3 | 1 | 12 | done |
 
 Source: `asked`, `tried`, or `inspected`. Status: `open`, `picked`, `done`, or `dropped` (with the reason in History).
 
 ## History
 
 Newest entry first. Write a few lines for each entry.
+
+### 2026-12-05: clearer update and blocked messages (DX-6, DX-7)
+- Found by running the `make try` steps. `ast update` printed the old version as a bare hash; it now prints `tools: v1.0 (12c87fd) -> v1.1 (4a0dc79)`. After a blocked removal, `status` said "run `ast sync`", which only blocked again; blocked lines now say "undo the edit, or use --force to discard it", and the pending row in `status` says "blocked: local changes (undo the edit, or `ast sync --force`)".
+- Before → after: a dead-end hint → following it clears the block (T, in a fresh sandbox). Debug it 7.0 → 7.5.
+- New for developers to know or do: nothing. The `blocked    <tool>: <why>` prefix that `ast prompt` relies on is unchanged.
 
 ### 2026-12-05: one-command release (DX-3)
 - Problem → change: releasing was undocumented and the README installed `main`. `make release V=x.y.z` (`dev/release.py`) checks main is clean and pushed, runs `make check`, bumps `pyproject.toml` and `uv.lock`, pins the README install lines to the tag, then commits, tags, pushes and creates the GitHub release with generated notes. `DRY=1` only shows the plan. The developer chose pinned installs.
