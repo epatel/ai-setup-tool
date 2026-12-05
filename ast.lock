@@ -1,8 +1,8 @@
 {
   "sources": {
     "agent-skills": {
-      "commit": "ad8dcb5df1e45b86cd334bd045a834eb76584c82",
-      "label": "v2026.12.05.2",
+      "commit": "366c532c5ecd42ba96378a3b0ec729200985ee65",
+      "label": "v2026.12.06",
       "ref": "latest-tag",
       "repo": "https://github.com/epatel/agent-skills.git"
     },
@@ -29,11 +29,11 @@
       "tree": "5e4ce0da31a6989aff61ee11bafc55a495255428"
     },
     "agent-skills:skill/makefile-actions": {
-      "commit": "6799e3dc4d3e59dbb08eabab458ecc9c2278a406",
+      "commit": "366c532c5ecd42ba96378a3b0ec729200985ee65",
       "dest": ".claude/skills/makefile-actions",
-      "hash": "sha256:af254b6a29eadac7f75339e4c79194b15096cfde369755e82405a9ca6196d884",
+      "hash": "sha256:bd30286fdde07b3ef8be2c2e512edf42155ed35201c11e6149e408a7ab4a5611",
       "path": "makefile-actions",
-      "tree": "140194788df83889090e91d8051c7201bb30eefa"
+      "tree": "fe66eb8ca56d0da91f6e2c4a62123ce3ff64c785"
     },
     "agent-skills:skill/review-agentic-setup": {
       "commit": "ad8dcb5df1e45b86cd334bd045a834eb76584c82",
