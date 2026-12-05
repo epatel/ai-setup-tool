@@ -16,18 +16,19 @@ publish named sets of tools from one repo, and projects select a set and adjust 
 - [x] M2 — Org repos: `ast use`, `ast select`, sets with extends/exclude, org-mode commands.
 - [x] M3 — This repo uses `ast` for its own skills and the ai.memention.net/setup patterns.
 - [x] M4 — Publish: MIT license, release v0.1.0 tagged, install from GitHub verified.
-  v0.2.0 released 2026-12-05 with `make release`; installs pin the release tag.
+  v0.2.0–v0.2.2 released 2026-12-05 with `make release`; installs pin the release tag.
 - [ ] M5 — Replace the ai.memention.net/setup process with `ast` + `epatel/ast-repo`. An
       agent is still started by a URL; the page tells it to install `ast` and follow
       `ast prompt setup epatel/ast-repo`.
   - [ ] M5.1 — Bootstrap page (ADOPT.md style): check for `ast`, install with consent,
         run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
-        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.2.0. Not yet
+        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.2.2. Not yet
         tried end to end on a real project.
   - [x] M5.2 — Set `memention-setup` in `ast-repo`: the tools that /setup copies
         (review-agentic-setup, standing-defaults card, agent-docs checker script + command).
   - [x] M5.3 — The patterns as org prompts in `ast-repo/prompts/`, one per pattern, each
-        including its pattern text from `cards/` with `{{include}}`. Not yet tried on a
+        including its pattern text from `cards/` with `{{include}}`. The scope table in
+        `prompts/setup.md` also has an Agent Skills row, as /setup has. Not yet tried on a
         real project.
   - [x] M5.4 — `ast prompt setup <repo>` appends the repo's `prompts/setup.md`; prompts can
         include files from their repo.
@@ -57,18 +58,26 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   (`dev/release.py`) bumps, pins the README, tags, pushes and publishes the GitHub release
   with notes from the commit subjects. After a release, pin `../ai-setup/site/setup-ast` by
   hand and publish it.
+- 2026-12-05 — In the ast flow, the chosen set's skills install before the scope step (the
+  org's baseline). Extra skills are recommended in the scope step from the agent-skills
+  README at the locked tag, and applied with `ast add` / `ast disable`. `ast list
+  --available` stays names only: skill descriptions are too long for it.
+- 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
+  duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
+  source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 34 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 38 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
-release v0.2.0 (2026-12-05). Hardening since v0.1.0: lock paths outside the project are
-refused, state files are written atomically, and tags deleted upstream are pruned from the
-repo cache. `make try` builds a throwaway tool repo, org repo and project to try `ast` by
-hand. This repo's skills come from `epatel/agent-skills` (v2026.12.05, including `dx-boost`)
-and `epatel/project-setup` at `latest-tag`. A DX audit and its cycles are in `DX-LOG.md`;
-only DX-4 (clearer errors for a broken `ast.toml` and failed git commands) is open, at low
-priority. M5 is in progress: steps 2 to 4 are done, step 1 is live as a trial, and
-`../ast-repo` is clean and pushed.
+release v0.2.2 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
+state files are written atomically, tags deleted upstream are pruned from the repo cache,
+and messages name the way out (old → new tag on update, how to clear a blocked change,
+plain-word TOML and git errors). `make try` builds a throwaway tool repo, org repo and
+project to try `ast` by hand. This repo's skills come from `epatel/agent-skills`
+(v2026.12.05, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
+audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
+to 4 are done, step 1 is live as a trial (pinned to v0.2.2), and `ast-repo`'s setup steps
+now cover skills like /setup does. Next: M5.7.
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
