@@ -46,8 +46,8 @@ no ref means the default branch.
 ```sh
 ast use epatel/ast-repo          # import the org's sources and sets
 ast select                       # list the sets
-ast select proj-fenix            # install that set
-ast disable design-system        # turn one of the set's tools off for this project
+ast select python-service        # install that set
+ast disable minimal-repro        # turn one of the set's tools off for this project
 ast add ste-writing              # add a tool the set does not have
 ```
 
