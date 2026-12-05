@@ -22,8 +22,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
       `ast prompt setup epatel/ast-repo`.
   - [ ] M5.1 — Bootstrap page (ADOPT.md style): check for `ast`, install with consent,
         run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
-        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.3.0. Not yet
-        tried end to end on a real project.
+        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.3.0. Tried end
+        to end on `tiiny-models` (adopt path).
   - [x] M5.2 — `ast-repo`'s `default` set leaves what /setup leaves: review-agentic-setup,
         the agent-setup card, the agent-docs checker script + command. Pattern cards are in
         no set (their prompts include them); the separate `memention-setup` set is gone.
@@ -40,10 +40,13 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         applied skills, copied cards), keeps `declined` as a comment line in `ast.toml`, and
         removes `.claude/agent-setup.json`. The setup runs it when it finds the record.
         Released in ast 0.3.0. Rehearsed on a clone of `steely` from before its switch.
-  - [ ] M5.7 — Tag `ast-repo` (it has no tags yet), run the whole flow on one real project,
-        then switch /setup. `make try` gives a local rehearsal of the ast side first.
-        `steely` was switched from /setup to `ast` by hand on 2026-12-05 (default set +
-        double-check, adopted); the agent-driven `setup-ast` flow is still untried.
+  - [ ] M5.7 — Tag `ast-repo`, run the whole flow on real projects, then switch /setup.
+        `ast-repo` is tagged v2026.12.05 (projects still follow `main`); its demo set
+        `proj-fenix` is gone. Agent runs of `setup-ast` from a fresh session: the adopt
+        path on `tiiny-models` (a /setup project) passed on 2026-12-05: older skill
+        release replaced, declined patterns kept, record removed, status ok. Still to do:
+        the fresh path on `model-modifier`, then switch /setup. `steely` was switched by
+        hand earlier the same day.
   - [ ] M5.8 — Outside these repos: `review-agentic-setup` and `check-agent-docs.py` read
         `agent-setup.json`; both must learn `ast.lock`.
 
@@ -75,24 +78,28 @@ publish named sets of tools from one repo, and projects select a set and adjust 
 - 2026-12-05 — Declined patterns survive the move to `ast` as one comment line in `ast.toml`
   (`# Declined ai.memention.net patterns: ...`); the setup's scope step reads it. No schema
   change: tomlkit keeps comments. Applied patterns need no record, the files show them.
+- 2026-12-05 — The user guide is one self-contained page, `docs/index.html`, served by
+  GitHub Pages from `main:/docs` at epatel.github.io/ai-setup-tool (also the repo's
+  homepage). `make release` pins its install lines and version labels with the README.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 39 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 40 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
 release v0.3.0 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
 state files are written atomically, tags deleted upstream are pruned from the repo cache,
 and messages name the way out (old → new tag on update, how to clear a blocked change,
 plain-word TOML and git errors). `make try` builds a throwaway tool repo, org repo and
-project to try `ast` by hand. This repo's skills come from `epatel/agent-skills`
+project to try `ast` by hand. A guide with examples is live at
+epatel.github.io/ai-setup-tool (`docs/index.html`). This repo's skills come from `epatel/agent-skills`
 (v2026.12.05, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
 audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
 to 4 are done, step 1 is live as a trial (pinned to v0.3.0), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
-`steely` is the first real project on `ast`, switched by hand from a /setup run. Next:
-M5.7 (an agent run of `setup-ast`). M5.6 is live: `setup-ast` moves /setup projects to
+`steely` is the first real project on `ast`, switched by hand from a /setup run. `tiiny-models` moved to `ast` by an agent following `setup-ast`. Next: M5.7's fresh-path
+run on `model-modifier`, then switch /setup. M5.6 is live: `setup-ast` moves /setup projects to
 `ast` with `ast prompt adopt epatel/ast-repo`.
 
 ## Open questions
