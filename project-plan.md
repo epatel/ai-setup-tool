@@ -35,8 +35,11 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         include files from their repo.
   - [ ] M5.5 — Changelog on update: the update prompt reads the org repo's changelog
         between the old and new org commit.
-  - [ ] M5.6 — Migration: `ast prompt adopt` recognises a project set up by /setup and
-        retires `.claude/agent-setup.json`.
+  - [x] M5.6 — Migration: `ast prompt adopt <org repo>` appends the org repo's
+        `prompts/adopt.md`. In `ast-repo` that maps a /setup record onto `ast` (default set,
+        applied skills, copied cards), keeps `declined` as a comment line in `ast.toml`, and
+        removes `.claude/agent-setup.json`. The setup runs it when it finds the record.
+        Needs ast 0.3.0. Rehearsed on a clone of `steely` from before its switch.
   - [ ] M5.7 — Tag `ast-repo` (it has no tags yet), run the whole flow on one real project,
         then switch /setup. `make try` gives a local rehearsal of the ast side first.
         `steely` was switched from /setup to `ast` by hand on 2026-12-05 (default set +
@@ -69,6 +72,9 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   skill, the agent-setup card, the checker). Pattern cards stay out of every set: the
   prompts include their text, and `ast prompt standing-defaults` adds that card on demand.
   Projects already on the old default lose the dropped cards and skills on `ast update`.
+- 2026-12-05 — Declined patterns survive the move to `ast` as one comment line in `ast.toml`
+  (`# Declined ai.memention.net patterns: ...`); the setup's scope step reads it. No schema
+  change: tomlkit keeps comments. Applied patterns need no record, the files show them.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
@@ -86,14 +92,12 @@ audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress
 to 4 are done, step 1 is live as a trial (pinned to v0.2.2), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
 `steely` is the first real project on `ast`, switched by hand from a /setup run. Next:
-M5.7 (an agent run of `setup-ast`), M5.6 (`ast prompt adopt` for projects like `steely`).
+M5.7 (an agent run of `setup-ast`). M5.6 is built and needs the v0.3.0 release.
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
 - M5: where does the bootstrap page live: a file in `ast-repo` (raw GitHub URL), or
   ai.memention.net/setup itself?
-- M5: drop the applied/declined record? An agent can see applied patterns from the files,
-  but a declined pattern may be offered again.
 - M5: the cards and the checker exist on the site and in `ast-repo`. Which is the source?
 - Hooks need `settings.json` entries to do anything. Copy-only is safe; is merge support wanted?
 - Should a set be able to pin a different ref of a source than the org default?

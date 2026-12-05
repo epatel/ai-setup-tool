@@ -95,7 +95,7 @@ judgment, for a coding agent to follow:
 
 ```sh
 ast prompt setup epatel/ast-repo   # pick the set that fits this project, install, report
-ast prompt adopt                   # bring skills that were copied in by hand under ast
+ast prompt adopt epatel/ast-repo   # bring tools that were copied in by hand under ast (org repo optional)
 ast prompt update                  # update, then review what changed in the installed instructions
 ast prompt org ../app ../docs      # start an org repo with sets that fit those projects
 ast prompt                         # list the prompts, including the ones your org repo offers
@@ -112,9 +112,10 @@ Two more things an org prompt can do:
 
 - A line `{{include cards/some-file.md}}` is replaced by that file from the same repo, so
   a prompt can carry a longer text without holding a second copy of it.
-- `prompts/setup.md` is special. `ast prompt setup <org repo>` prints the built-in steps
-  and then that file as "Steps from the org repo", so an org can add its own work to a
-  setup, such as documentation patterns to offer.
+- `prompts/setup.md` and `prompts/adopt.md` are special. `ast prompt setup <org repo>`
+  and `ast prompt adopt <org repo>` print the built-in steps and then that file as "Steps
+  from the org repo", so an org can add its own work: documentation patterns to offer in a
+  setup, or how to move a project from an older process in an adopt.
 
 ## Commands
 

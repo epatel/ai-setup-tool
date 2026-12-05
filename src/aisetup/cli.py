@@ -561,18 +561,18 @@ def source_prompts(args) -> dict:
     return found
 
 
-def org_setup_steps(args, offered: dict) -> str | None:
-    """The org repo's own steps for `ast prompt setup`: its prompts/setup.md, if it has one."""
+def org_steps(name: str, args, offered: dict) -> str | None:
+    """The org repo's own steps for `ast prompt setup` or `adopt`: its prompts/<name>.md, if any."""
     if not args.args:  # no repo named: use the org repo this project already uses
-        return offered["setup"][1]() if "setup" in offered else None
+        return offered[name][1]() if name in offered else None
     spec = args.args[0]
     try:
         repo = Repo(normalize_repo(spec, Path(args.directory or ".").resolve()), args.offline)
         commit, _ = repo.resolve(None)
-        text = repo.read(commit, PROMPT_DIR + "setup.md")
+        text = repo.read(commit, f"{PROMPT_DIR}{name}.md")
         return expand(text, lambda path: repo.read(commit, path), spec) if text else None
     except AstError as e:
-        print(f"ast: could not read {spec} for its own setup steps: {e}", file=sys.stderr)
+        print(f"ast: could not read {spec} for its own {name} steps: {e}", file=sys.stderr)
         return None
 
 
@@ -585,8 +585,8 @@ def cmd_prompt(args) -> int:
         rows += [[name, f"from {origin}", title(load(), name)] for name, (origin, load) in extra.items()]
         table(rows)
     elif args.name in BUILTIN:
-        org_steps = org_setup_steps(args, offered) if args.name == "setup" else None
-        print(BUILTIN[args.name][1](args.args, org_steps), end="")
+        steps = org_steps(args.name, args, offered) if args.name in ("setup", "adopt") else None
+        print(BUILTIN[args.name][1](args.args, steps), end="")
     elif args.name in extra:
         print(fill(extra[args.name][1](), args.args).rstrip("\n"))
     else:

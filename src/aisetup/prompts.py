@@ -90,25 +90,34 @@ someone copied in by hand (`.claude/skills/`, `.claude/agents/`, `.claude/comman
 Do the steps in order. Do not make a commit, and do not use `--force`.
 
 1. Run `ast status`. If there is no `ast.toml`, run `ast init`.
-2. List the tools that are in the project now. For each one, find where it came from:
-   a comment or link in the file, `.claude/agent-setup.json`, the README, the git log
-   (`git log --diff-filter=A --format='%h %s' -- <path>`), or ask the user.
-3. Make a table for the user: tool, kind, the repo you think it comes from, and how sure
+2. {org_step}
+3. List the tools that are in the project now and that ast does not manage yet. For each
+   one, find where it came from: a comment or link in the file, `.claude/agent-setup.json`,
+   the README, the git log (`git log --diff-filter=A --format='%h %s' -- <path>`), or ask
+   the user.
+4. Make a table for the user: tool, kind, the repo you think it comes from, and how sure
    you are. Mark the tools that look written for this project only. Those stay as they are.
-4. For each source repo the user confirms, run `ast source add <repo> --ref latest-tag`.
-   If the repo has no tags, leave out `--ref`. Then run `ast list --available` to see the
-   names that the repo offers.
-5. Run `ast add <tool>` for each tool that the repo offers and the project has.
+5. Run `ast list --available`. Use the sources that are there first. For each other
+   source repo the user confirms, run `ast source add <repo> --ref latest-tag` (leave out
+   `--ref` if the repo has no tags), and run `ast list --available` again.
+6. Run `ast add <tool>` for each tool that a source offers and the project has.
    - `adopted` means the copy in the project is the same as the source. ast manages it now.
    - `blocked ... exists and ast does not manage it` means the copy is different from the
      source. Do not overwrite it. Show the user the difference: the copy can be an older
      release, or it can have local edits. Let the user choose for each one: take the
      source version (`ast add <tool> --force`), or keep the copy outside ast.
-6. Run `ast status`. Every tool that ast manages must be `ok`.
-7. Report to the user: the tools adopted, the tools left alone and why, and the files to
-   commit (`ast.toml`, `ast.lock`, and `CARDS.md` and `CLAUDE.md` if they changed). Ask if
-   you must make the commit.
+7. Run `ast status`. Every tool that ast manages must be `ok`.
+8. Report to the user: the tools adopted, the tools left alone and why, and the files to
+   commit (`ast.toml`, `ast.lock`, and `CARDS.md` and `CLAUDE.md` if they changed, and
+   what the org steps changed). Ask if you must make the commit.
 """
+
+_ADOPT_ORG_GIVEN = """Run `ast use {repo}`. This imports the organisation's sources and sets.
+   If this prompt has a section **Steps from the org repo** at the end, do that section
+   now. Then continue with step 3 for the tools that it did not cover."""
+_ADOPT_ORG_UNKNOWN = """If `ast status` shows an `org:` line, the organisation's sources are there
+   already. If this prompt has a section **Steps from the org repo** at the end, do that
+   section now. Then continue with step 3 for the tools that it did not cover."""
 
 _ORG = """\
 # Start an org repo for ast
@@ -163,7 +172,11 @@ def update(args: list[str], org_steps: str | None = None) -> str:
 
 
 def adopt(args: list[str], org_steps: str | None = None) -> str:
-    return _ADOPT
+    step = _ADOPT_ORG_GIVEN.format(repo=args[0]) if args else _ADOPT_ORG_UNKNOWN
+    text = _ADOPT.format(org_step=step)
+    if org_steps:
+        text += f"\n---\n\n## Steps from the org repo\n\n{org_steps.strip()}\n"
+    return text
 
 
 def org(args: list[str], org_steps: str | None = None) -> str:
@@ -174,7 +187,7 @@ def org(args: list[str], org_steps: str | None = None) -> str:
 # name -> (one-line description, function that takes the extra arguments)
 BUILTIN = {
     "setup": ("set up a project: pick the org set that fits it, install, report (argument: org repo)", setup),
-    "adopt": ("bring tools that were copied in by hand under ast", adopt),
+    "adopt": ("bring tools that were copied in by hand under ast (argument: org repo)", adopt),
     "update": ("update the installed tools and review what changed in them", update),
     "org": ("start an org repo: sources and sets (arguments: projects to look at)", org),
 }

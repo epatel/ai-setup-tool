@@ -122,3 +122,17 @@ def test_setup_prompt_carries_the_org_repos_own_steps(ast, project, org, tmp_pat
     out = ast(project, "prompt", "setup")[1]  # no repo named: the org repo in use
     assert "Apply our patterns." in out and "Rule one." in out
     assert "setup" not in [line.split()[0] for line in ast(project, "prompt")[1].splitlines()[3:]]
+
+
+def test_adopt_prompt_carries_the_org_repos_own_steps(ast, project, org, tmp_path):
+    commit(org, {"prompts/adopt.md": "Map the old record.\n\n{{include cards/old.md}}\n", "cards/old.md": "Old.\n"})
+    code, out, _ = ast(tmp_path, "prompt", "adopt", str(org))
+    assert code == 0 and f"Run `ast use {org}`" in out
+    assert out.index("## Steps from the org repo") < out.index("Map the old record.") and "Old." in out
+
+    ast(project, "use", "../org")
+    out = ast(project, "prompt", "adopt")[1]  # no repo named: the org repo in use
+    assert "shows an `org:` line" in out and "Map the old record." in out
+
+    out = ast(tmp_path, "prompt", "adopt")[1]  # no org at all: the generic steps only
+    assert "## Steps from the org repo" not in out
