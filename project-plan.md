@@ -23,7 +23,7 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   - [ ] M5.1 — Bootstrap page (ADOPT.md style): check for `ast`, install with consent,
         run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
         `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.3.0. Tried end
-        to end on `tiiny-models` (adopt path).
+        to end on `tiiny-models` (adopt path) and `model-modifier` (fresh path).
   - [x] M5.2 — `ast-repo`'s `default` set leaves what /setup leaves: review-agentic-setup,
         the agent-setup card, the agent-docs checker script + command. Pattern cards are in
         no set (their prompts include them); the separate `memention-setup` set is gone.
@@ -44,9 +44,13 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         `ast-repo` is tagged v2026.12.05 (projects still follow `main`); its demo set
         `proj-fenix` is gone. Agent runs of `setup-ast` from a fresh session: the adopt
         path on `tiiny-models` (a /setup project) passed on 2026-12-05: older skill
-        release replaced, declined patterns kept, record removed, status ok. Still to do:
-        the fresh path on `model-modifier`, then switch /setup. `steely` was switched by
-        hand earlier the same day.
+        release replaced, declined patterns kept, record removed, status ok. The fresh
+        path on `model-modifier` (local only, no remote) passed the same day: `docs` set,
+        scope table with reasons, only confirmed patterns applied (standing-defaults, a
+        `tai` guard hook). It showed that a fresh setup never wrote the declined line;
+        `ast-repo`'s setup.md now keeps it. Still to do: switch /setup; with it, fix the
+        "/setup Step 3" lines in the hooks-over-prose and code-health cards at the source
+        in `../ai-setup`. `steely` was switched by hand earlier the same day.
   - [ ] M5.8 — Outside these repos: `review-agentic-setup` and `check-agent-docs.py` read
         `agent-setup.json`; both must learn `ast.lock`.
 
@@ -76,7 +80,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   prompts include their text, and `ast prompt standing-defaults` adds that card on demand.
   Projects already on the old default lose the dropped cards and skills on `ast update`.
 - 2026-12-05 — Declined patterns survive the move to `ast` as one comment line in `ast.toml`
-  (`# Declined ai.memention.net patterns: ...`); the setup's scope step reads it. No schema
+  (`# Declined ai.memention.net patterns: ...`); the setup's scope step reads it, and its
+  apply step adds what the user declines now (ids: pattern prompt names, `skill:<name>`). No schema
   change: tomlkit keeps comments. Applied patterns need no record, the files show them.
 - 2026-12-05 — The user guide is one self-contained page, `docs/index.html`, served by
   GitHub Pages from `main:/docs` at epatel.github.io/ai-setup-tool (also the repo's
@@ -98,8 +103,8 @@ epatel.github.io/ai-setup-tool (`docs/index.html`). This repo's skills come from
 audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
 to 4 are done, step 1 is live as a trial (pinned to v0.3.0), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
-`steely` is the first real project on `ast`, switched by hand from a /setup run. `tiiny-models` moved to `ast` by an agent following `setup-ast`. Next: M5.7's fresh-path
-run on `model-modifier`, then switch /setup. M5.6 is live: `setup-ast` moves /setup projects to
+`steely` is the first real project on `ast`, switched by hand from a /setup run. Agents following `setup-ast` moved `tiiny-models` (adopt) and set up `model-modifier`
+(fresh); both passed. Next: switch /setup (the last step of M5.7), and M5.8. M5.6 is live: `setup-ast` moves /setup projects to
 `ast` with `ast prompt adopt epatel/ast-repo`.
 
 ## Open questions
