@@ -97,6 +97,12 @@ publish named sets of tools from one repo, and projects select a set and adjust 
 - 2026-12-05 — The user guide is one self-contained page, `docs/index.html`, served by
   GitHub Pages from `main:/docs` at epatel.github.io/ai-setup-tool (also the repo's
   homepage). `make release` pins its install lines and version labels with the README.
+- 2026-12-06 — Projects that `ast` manages get two Makefile targets: `tools` (`ast status`)
+  and `tools_update` (`ast update`, then `git diff --stat`), each saying where to get `ast`
+  when it is missing. The `makefile-actions` skill adds them when it builds or extends a
+  Makefile in a project with `ast.toml` (agent-skills v2026.12.06); `ast-repo`'s setup
+  offers them once for a Makefile that exists. Updates through an agent stay
+  `ast prompt update`, which also reviews the changed instructions.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
@@ -110,7 +116,7 @@ and messages name the way out (old → new tag on update, how to clear a blocked
 plain-word TOML and git errors). `make try` builds a throwaway tool repo, org repo and
 project to try `ast` by hand. A guide with examples is live at
 epatel.github.io/ai-setup-tool (`docs/index.html`). This repo's skills come from `epatel/agent-skills`
-(v2026.12.05, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
+(v2026.12.06, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
 audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
 to 4 are done, step 1 is live as a trial (pinned to v0.3.0), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
