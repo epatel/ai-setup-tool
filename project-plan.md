@@ -62,7 +62,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         as the record: no false warning, and an old `agent-setup.json` next to it points to
         `ast prompt adopt`. `review-agentic-setup` (agent-skills v2026.12.05.2) treats the
         locked tools as upstream-owned and points to `ast prompt update`. This repo's old
-        record is gone. Projects pick both up on `ast update`.
+        record is gone. Projects pick both up on `ast update`; `steely`, `tiiny-models` and
+        `model-modifier` did so on 2026-12-05 (checker: 0 errors, 0 warnings in each).
 
 ## Decisions
 - 2026-11-22 — Python 3.11+ with uv, not Rust. The work is git, file copies and TOML. Locked.
