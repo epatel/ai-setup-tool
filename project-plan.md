@@ -24,8 +24,9 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
         `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.2.2. Not yet
         tried end to end on a real project.
-  - [x] M5.2 — Set `memention-setup` in `ast-repo`: the tools that /setup copies
-        (review-agentic-setup, standing-defaults card, agent-docs checker script + command).
+  - [x] M5.2 — `ast-repo`'s `default` set leaves what /setup leaves: review-agentic-setup,
+        the agent-setup card, the agent-docs checker script + command. Pattern cards are in
+        no set (their prompts include them); the separate `memention-setup` set is gone.
   - [x] M5.3 — The patterns as org prompts in `ast-repo/prompts/`, one per pattern, each
         including its pattern text from `cards/` with `{{include}}`. The scope table in
         `prompts/setup.md` also has an Agent Skills row, as /setup has. Not yet tried on a
@@ -38,6 +39,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         retires `.claude/agent-setup.json`.
   - [ ] M5.7 — Tag `ast-repo` (it has no tags yet), run the whole flow on one real project,
         then switch /setup. `make try` gives a local rehearsal of the ast side first.
+        `steely` was switched from /setup to `ast` by hand on 2026-12-05 (default set +
+        double-check, adopted); the agent-driven `setup-ast` flow is still untried.
   - [ ] M5.8 — Outside these repos: `review-agentic-setup` and `check-agent-docs.py` read
         `agent-setup.json`; both must learn `ast.lock`.
 
@@ -62,6 +65,10 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   org's baseline). Extra skills are recommended in the scope step from the agent-skills
   README at the locked tag, and applied with `ast add` / `ast disable`. `ast list
   --available` stays names only: skill descriptions are too long for it.
+- 2026-12-05 — `ast-repo`'s `default` set installs only what /setup also leaves (the review
+  skill, the agent-setup card, the checker). Pattern cards stay out of every set: the
+  prompts include their text, and `ast prompt standing-defaults` adds that card on demand.
+  Projects already on the old default lose the dropped cards and skills on `ast update`.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
@@ -77,14 +84,14 @@ project to try `ast` by hand. This repo's skills come from `epatel/agent-skills`
 (v2026.12.05, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
 audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
 to 4 are done, step 1 is live as a trial (pinned to v0.2.2), and `ast-repo`'s setup steps
-now cover skills like /setup does. Next: M5.7.
+now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
+`steely` is the first real project on `ast`, switched by hand from a /setup run. Next:
+M5.7 (an agent run of `setup-ast`), M5.6 (`ast prompt adopt` for projects like `steely`).
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
 - M5: where does the bootstrap page live: a file in `ast-repo` (raw GitHub URL), or
   ai.memention.net/setup itself?
-- M5: `ast-repo`'s `default` set installs every pattern card into each project. The
-  patterns are now prompts; should only `standing-defaults` stay a card?
 - M5: drop the applied/declined record? An agent can see applied patterns from the files,
   but a declined pattern may be offered again.
 - M5: the cards and the checker exist on the site and in `ast-repo`. Which is the source?
