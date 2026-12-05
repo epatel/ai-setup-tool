@@ -64,8 +64,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         locked tools as upstream-owned and points to `ast prompt update`. This repo's old
         record is gone. Projects pick both up on `ast update`; `steely`, `tiiny-models` and
         `model-modifier` did so on 2026-12-05 (checker: 0 errors, 0 warnings in each).
-        `steely` and `tiiny-models` were updated again on 2026-12-06 (agent-skills
-        v2026.12.06, org `cbf6f62`; only `ast.lock` changed).
+        All three were updated again on 2026-12-06 (agent-skills v2026.12.06, org
+        `cbf6f62`; only `ast.lock` changed).
 
 ## Decisions
 - 2026-11-22 — Python 3.11+ with uv, not Rust. The work is git, file copies and TOML. Locked.
