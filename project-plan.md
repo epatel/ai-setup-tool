@@ -105,12 +105,18 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   Makefile in a project with `ast.toml` (agent-skills v2026.12.06); `ast-repo`'s setup
   offers them once for a Makefile that exists. Updates through an agent stay
   `ast prompt update`, which also reviews the changed instructions.
+- 2026-12-06 — Code health is tracked with aihealth (installed on the PATH, not a project
+  dependency). Baseline saved as scan #1 in `.aihealth/` (ignored by its own `.gitignore`).
+  Three behaviour-preserving refactors, each proven by recording old and new output:
+  `cli.edit_tools` shared by add/rm/enable/disable, `ast status` split per section,
+  `engine.apply` split into an `_Applier`. Project 7.32 → 8.28, no file at alert. Left:
+  `build_plan` (cognitive complexity 28) and the moderate `cmd_source`, `cmd_set`, `cmd_list`.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 40 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 42 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
 release v0.3.0 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
 state files are written atomically, tags deleted upstream are pruned from the repo cache,
