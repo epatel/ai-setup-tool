@@ -109,8 +109,11 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   dependency). Baseline saved as scan #1 in `.aihealth/` (ignored by its own `.gitignore`).
   Three behaviour-preserving refactors, each proven by recording old and new output:
   `cli.edit_tools` shared by add/rm/enable/disable, `ast status` split per section,
-  `engine.apply` split into an `_Applier`. Project 7.32 → 8.28, no file at alert. Left:
-  `build_plan` (cognitive complexity 28) and the moderate `cmd_source`, `cmd_set`, `cmd_list`.
+  `engine.apply` split into an `_Applier`; then tool discovery as one table,
+  `catalog._PLACES` (a new kind is a row per folder). Project 7.32 → 8.37, no file at
+  alert; scan #2 (8.28) is saved. Stopped there on purpose: `build_plan` (cognitive
+  complexity 28) is worth splitting when next changed, and `cmd_source`, `cmd_set`,
+  `cmd_list` are normal subcommand branching.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
