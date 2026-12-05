@@ -41,6 +41,7 @@ Newest entry first. Write a few lines for each entry.
 - Problem → change: releasing was undocumented and the README installed `main`. `make release V=x.y.z` (`dev/release.py`) checks main is clean and pushed, runs `make check`, bumps `pyproject.toml` and `uv.lock`, pins the README install lines to the tag, then commits, tags, pushes and creates the GitHub release with generated notes. `DRY=1` only shows the plan. The developer chose pinned installs.
 - Before → after: ~7 manual steps from memory → 1 command, 15 s (T, rehearsed in a clone with a local origin and a fake `gh`; it also refused once when lint failed). The README stays on `main` until the first `make release`, so it never points at a tag that does not exist.
 - New for developers to know or do: `make release` (a menu entry), and after each release, pin `../ai-setup/site/setup-ast` by hand (the script reminds).
+- Follow-up after cutting v0.2.0: GitHub's generated notes list pull requests, and work lands on `main` directly, so the notes were only a compare link. `make release` now writes the notes from the commit subjects since the last tag (and shows them in `DRY=1`); edit them on GitHub when they need more words.
 
 ### 2026-12-05: no more format drift (DX-2)
 - Problem → change: `make format` reformatted 6 unrelated files, including the ast-managed `cards/standing-defaults.md`, and lint did not catch drift. `.claude/` and `cards/` are now excluded from ruff, the code was formatted once, and `ruff format --check` runs in `make lint` and CI.

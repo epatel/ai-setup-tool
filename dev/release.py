@@ -2,7 +2,8 @@
 
 Checks that main is clean and pushed, runs `make check`, sets the version in pyproject.toml
 and uv.lock, pins the README install lines to the new tag, then commits, tags, pushes and
-creates the GitHub release with generated notes.
+creates the GitHub release. Its notes list the commits since the last release; edit them
+afterwards on GitHub (or `gh release edit`) if they need more words.
 """
 
 from __future__ import annotations
@@ -24,6 +25,23 @@ def sh(*cmd: str, capture: bool = False, undo: str = "") -> str:
         detail = (proc.stderr or proc.stdout or "").strip() if capture else ""
         sys.exit(f"release: `{' '.join(cmd)}` failed{': ' + detail if detail else ''}{undo}")
     return proc.stdout.strip() if capture else ""
+
+
+def notes(cwd: Path = ROOT) -> str:
+    """The release notes: one line per commit since the last release tag, newest first."""
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", *args], cwd=cwd, text=True, capture_output=True, check=True).stdout
+
+    last = git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*").strip()
+    lines = [
+        f"- {subject} ({sha})"
+        for sha, _, subject in (
+            line.partition(" ") for line in git("log", "--no-merges", "--format=%h %s", f"{last}..HEAD").splitlines()
+        )
+        if not re.fullmatch(r"Release v[0-9.]+", subject)
+    ]
+    return f"## Changes since {last}\n\n" + "\n".join(lines) + "\n" if lines else ""
 
 
 def parse(version: str) -> tuple[int, ...]:
@@ -60,7 +78,11 @@ def main(argv: list[str]) -> None:
     pins = INSTALL.findall(readme_text)
     if not pins:
         sys.exit("release: no install line found in README.md to pin")
+    text = notes()
+    if not text:
+        sys.exit("release: no commits since the last release; nothing to release")
     print(f"release {current} -> {new}: pyproject.toml, uv.lock, {len(pins)} README install line(s) -> @{tag}")
+    print(f"\nrelease notes:\n\n{text}")
     if dry:
         print(f"dry run: would run `make check`, commit 'Release {tag}', tag {tag}, push, and create the release")
         return
@@ -74,7 +96,20 @@ def main(argv: list[str]) -> None:
     undo = f"\nnothing was pushed; to undo locally: git tag -d {tag} && git reset --hard HEAD~1"
     sh("git", "push", "--atomic", "origin", "main", tag, undo=undo)
     retry = f"\n{tag} is pushed; create the release with: gh release create {tag} --generate-notes"
-    sh("gh", "release", "create", tag, "--title", f"ast {new}", "--generate-notes", "--verify-tag", undo=retry)
+    # --notes comes first; --generate-notes appends GitHub's "Full Changelog" compare link.
+    sh(
+        "gh",
+        "release",
+        "create",
+        tag,
+        "--title",
+        f"ast {new}",
+        "--notes",
+        text,
+        "--generate-notes",
+        "--verify-tag",
+        undo=retry,
+    )
     print(f"released {tag}. Also pin the install lines in ../ai-setup/site/setup-ast to @{tag}.")
 
 
