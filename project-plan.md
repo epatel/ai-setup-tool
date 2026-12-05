@@ -16,12 +16,14 @@ publish named sets of tools from one repo, and projects select a set and adjust 
 - [x] M2 — Org repos: `ast use`, `ast select`, sets with extends/exclude, org-mode commands.
 - [x] M3 — This repo uses `ast` for its own skills and the ai.memention.net/setup patterns.
 - [x] M4 — Publish: MIT license, release v0.1.0 tagged, install from GitHub verified.
+  v0.2.0 released 2026-12-05 with `make release`; installs pin the release tag.
 - [ ] M5 — Replace the ai.memention.net/setup process with `ast` + `epatel/ast-repo`. An
       agent is still started by a URL; the page tells it to install `ast` and follow
       `ast prompt setup epatel/ast-repo`.
   - [ ] M5.1 — Bootstrap page (ADOPT.md style): check for `ast`, install with consent,
-        run the setup prompt. A test version is written as `site/setup-ast` in
-        `../ai-setup` (to be served at ai.memention.net/setup-ast), not yet published.
+        run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
+        `site/setup-ast` in `../ai-setup`), installing `ast` pinned to v0.2.0. Not yet
+        tried end to end on a real project.
   - [x] M5.2 — Set `memention-setup` in `ast-repo`: the tools that /setup copies
         (review-agentic-setup, standing-defaults card, agent-docs checker script + command).
   - [x] M5.3 — The patterns as org prompts in `ast-repo/prompts/`, one per pattern, each
@@ -33,7 +35,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         between the old and new org commit.
   - [ ] M5.6 — Migration: `ast prompt adopt` recognises a project set up by /setup and
         retires `.claude/agent-setup.json`.
-  - [ ] M5.7 — Tag `ast-repo`, run the whole flow on one real project, then switch /setup.
+  - [ ] M5.7 — Tag `ast-repo` (it has no tags yet), run the whole flow on one real project,
+        then switch /setup. `make try` gives a local rehearsal of the ast side first.
   - [ ] M5.8 — Outside these repos: `review-agentic-setup` and `check-agent-docs.py` read
         `agent-setup.json`; both must learn `ast.lock`.
 
@@ -50,13 +53,22 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   resolves the same on every machine.
 - 2026-11-22 — MIT license. Public at github.com/epatel/ai-setup-tool; demo org repo at
   github.com/epatel/ast-repo.
+- 2026-12-05 — Users install a pinned release tag, not `main`. `make release V=x.y.z`
+  (`dev/release.py`) bumps, pins the README, tags, pushes and publishes the GitHub release
+  with notes from the commit subjects. After a release, pin `../ai-setup/site/setup-ast` by
+  hand and publish it.
 
 ## Current state / handoff
-First implementation is complete: all commands of M1 and M2 work and are covered by tests
-(`make test`, against temporary local git repos). A `card` tool kind was added for the demo
-org repo. This repo's skills are installed with `ast` from `epatel/agent-skills` and
-`epatel/project-setup` at `latest-tag`. Public on GitHub, released as v0.1.0. M5 is in
-progress: steps 2 to 4 are done and uncommitted work may sit in `../ast-repo`.
+All commands of M1 and M2 work and are covered by 34 tests (`make check`: ruff lint, format
+check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
+release v0.2.0 (2026-12-05). Hardening since v0.1.0: lock paths outside the project are
+refused, state files are written atomically, and tags deleted upstream are pruned from the
+repo cache. `make try` builds a throwaway tool repo, org repo and project to try `ast` by
+hand. This repo's skills come from `epatel/agent-skills` (v2026.12.05, including `dx-boost`)
+and `epatel/project-setup` at `latest-tag`. A DX audit and its cycles are in `DX-LOG.md`;
+only DX-4 (clearer errors for a broken `ast.toml` and failed git commands) is open, at low
+priority. M5 is in progress: steps 2 to 4 are done, step 1 is live as a trial, and
+`../ast-repo` is clean and pushed.
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
