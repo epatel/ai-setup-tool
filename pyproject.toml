@@ -1,6 +1,6 @@
 [project]
 name = "ai-setup-tool"
-version = "0.2.0"
+version = "0.2.1"
 description = "ast - manage a project's agentic setup (skills, agents, commands, scripts) from referenced repos and org-wide sets"
 readme = "README.md"
 requires-python = ">=3.11.4"
