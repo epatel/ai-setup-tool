@@ -114,6 +114,18 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   alert; scans #1–#3 (7.32, 8.28, 8.37) are saved in `.aihealth/health.db`. Stopped there on purpose: `build_plan` (cognitive
   complexity 28) is worth splitting when next changed, and `cmd_source`, `cmd_set`,
   `cmd_list` are normal subcommand branching.
+- 2026-12-06 — A second health round, planned in three steps, each proven unchanged by an
+  old-vs-new comparison and committed per file. 1. `catalog.py`: `match` split into
+  `_parse_query` and `_no_match`, `Tool.from_id`'s check named (8.55 → 9.43; 300,000
+  queries identical). 2. `engine.py`: `build_plan` through a `_Resolver` (`org`, `source`,
+  `_pin`, `_lock_matches`) and `_choose_tools`; `_Applier` takes `tool` without a separate
+  id; `_remove` and `tree_hash` conditions named (6.98 → 10.00, 0 findings; `build_plan`
+  identical on 4 projects × 4 refresh modes and 4 error cases, `apply` recording identical).
+  Project 8.37 → 8.79. 3. `cli.py` (6.38), not started, to decide after 1 and 2:
+  `cmd_source` and `cmd_set` as one function per action, `cmd_list` / `list_org` per
+  section like `status`, the output of `sync` in `report_sync`, `cmd_use --remove` apart,
+  and named conditions in `source_prompts` and `moved_origins`. Leave `build_parser.command`,
+  `set_tree` and `cmd_rm`. Not planned: splitting `cli.py` into modules.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
