@@ -67,7 +67,8 @@ class Tool:
     def from_id(cls, tool_id: str) -> Tool:
         source, sep, rest = tool_id.partition(":")
         kind, sep2, name = rest.partition("/")
-        if not (sep and sep2 and source and name) or kind not in DESTS:
+        has_all_parts = bool(sep and sep2 and source and name)
+        if not has_all_parts or kind not in DESTS:
             raise AstError(f"'{tool_id}' is not a tool id (expected source:kind/name)")
         return cls(source, kind, name)
 
@@ -90,21 +91,31 @@ def discover(source: str, files: list[str]) -> list[Tool]:
 
 def match(catalog: dict[str, Tool], query: str) -> Tool:
     """Resolve `name`, `kind/name`, `source:name` or `source:kind/name` to exactly one tool."""
+    source, kind, name = _parse_query(query)
+    hits = [t for t in catalog.values() if _fits(t, source, kind, name)]
+    if len(hits) == 1:
+        return hits[0]
+    raise _no_match(catalog, query, name, hits)
+
+
+def _parse_query(query: str) -> tuple[str, str, str]:
+    """(source, kind, name); a part the query leaves out is ''."""
     source, sep, rest = query.partition(":")
     if not sep:
         source, rest = "", query
     kind, sep, name = rest.partition("/")
     if not sep:
         kind, name = "", rest
-    hits = [t for t in catalog.values() if _fits(t, source, kind, name)]
-    if len(hits) == 1:
-        return hits[0]
+    return source, kind, name
+
+
+def _no_match(catalog: dict[str, Tool], query: str, name: str, hits: list[Tool]) -> AstError:
+    """The error for a query that matches several tools, or none (with close names as a hint)."""
     if hits:
-        options = ", ".join(sorted(t.id for t in hits))
-        raise AstError(f"'{query}' is ambiguous: {options}")
+        return AstError(f"'{query}' is ambiguous: {', '.join(sorted(t.id for t in hits))}")
     close = difflib.get_close_matches(name, sorted({t.name for t in catalog.values()}), n=3)
     hint = f" (did you mean {', '.join(close)}?)" if close else " (see `ast list --available`)"
-    raise AstError(f"no tool matches '{query}'{hint}")
+    return AstError(f"no tool matches '{query}'{hint}")
 
 
 def _fits(tool: Tool, source: str, kind: str, name: str) -> bool:
