@@ -135,6 +135,9 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   (`# Declined ai.memention.net patterns: ...`); the setup's scope step reads it, and its
   apply step adds what the user declines now (ids: pattern prompt names, `skill:<name>`). No schema
   change: tomlkit keeps comments. Applied patterns need no record, the files show them.
+  Since 2026-12-06 (feedback from `ai-work-display`) a pattern counts as declined only when
+  the agent recommended it and the user did not confirm it, or the user turned it down; one
+  that was not recommended and not picked stays unrecorded, so a later setup can offer it.
 - 2026-12-05 — The user guide is one self-contained page, `docs/index.html`, served by
   GitHub Pages from `main:/docs` at epatel.github.io/ai-setup-tool (also the repo's
   homepage). `make release` pins its install lines and version labels with the README.
