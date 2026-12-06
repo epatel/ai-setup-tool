@@ -19,7 +19,7 @@ from .config import (
     ProjectConfig,
     resolve_set,
 )
-from .engine import LOCK_FILE, Lock, Plan, apply, build_plan, installed_state, pending
+from .engine import LOCK_FILE, Lock, Plan, Source, apply, build_plan, installed_state, pending
 from .errors import AstError
 from .gitrepo import Repo, default_name, is_local, normalize_repo
 from .prompts import BUILTIN, PROMPT_DIR, expand, fill, title
@@ -63,6 +63,12 @@ def sync(cfg: ProjectConfig, lock: Lock, args, refresh: bool | set[str] = False)
     actions, blocked = apply(plan, cfg.root, lock, force=getattr(args, "force", False))
     cfg.save()
     lock.save()
+    report_sync(plan, before, actions, blocked)
+    return 1 if blocked else 0
+
+
+def report_sync(plan: Plan, before: dict, actions: list, blocked: list) -> None:
+    """Print the sources that moved, what was done, and (on stderr) what was left alone and why."""
     for src in plan.sources.values():
         old, old_label = before.get(src.name, (None, None))
         if old and old != src.commit:
@@ -72,13 +78,14 @@ def sync(cfg: ProjectConfig, lock: Lock, args, refresh: bool | set[str] = False)
         note = "  (local changes kept)" if verb == "modified" else ""
         print(f"{verb:<10} {tool_id}{note}")
     for tool_id, why in blocked:
-        way_out = (
-            "undo the edit, or use --force to discard it" if "local changes" in why else "use --force to overwrite"
-        )
-        print(f"blocked    {tool_id}: {why} ({way_out})", file=sys.stderr)
+        print(f"blocked    {tool_id}: {why} ({way_out(why)})", file=sys.stderr)
     if not actions and not blocked:
         print("up to date")
-    return 1 if blocked else 0
+
+
+def way_out(why: str) -> str:
+    """How to clear a blocked change. `ast prompt` relies on the `blocked    ` line prefix."""
+    return "undo the edit, or use --force to discard it" if "local changes" in why else "use --force to overwrite"
 
 
 def walk_files(root: Path) -> list[str]:
@@ -139,32 +146,8 @@ def cmd_source(args) -> int:
     mode, root = find_root(args)
     cfg = OrgConfig.load(root) if mode == "org" else ProjectConfig.load(root)
     if args.action == "list":
-        if mode == "org":
-            table(org_catalog(cfg, args.offline)[1])
-        else:
-            plan = build_plan(cfg, Lock(root / LOCK_FILE), offline=args.offline, strict=False)
-            table([
-                [s.name, s.spec, f"{s.label} ({s.commit[:7]})", s.origin]
-                for s in plan.sources.values()
-            ])  # fmt: skip
-        return 0
-    if args.action == "add":
-        name = args.name or default_name(args.repo)
-        if name in cfg.sources:
-            raise AstError(f"source '{name}' already exists (pick another with --name)")
-        cfg.add_source(name, args.repo, args.ref)
-    else:
-        name = args.name
-        if name not in cfg.sources:
-            raise AstError(f"no source '{name}' in {cfg.path.name}")
-        if mode == "org":
-            users = [t for s in cfg.sets.values() for t in s["tools"] + s["exclude"]]
-        else:
-            users = cfg.added
-        users = sorted({t for t in users if t.startswith(name + ":")})
-        if users:
-            raise AstError(f"source '{name}' is still used by: {', '.join(users)}")
-        cfg.remove_source(name)
+        return source_list(cfg, root, args)
+    name = source_add(cfg, args) if args.action == "add" else source_rm(cfg, args)
     if mode == "project":
         return sync(cfg, Lock(root / LOCK_FILE), args)
     catalog, _ = org_catalog(cfg, args.offline)  # proves the source is reachable before saving
@@ -177,6 +160,39 @@ def cmd_source(args) -> int:
     return 0
 
 
+def source_list(cfg: ProjectConfig | OrgConfig, root: Path, args) -> int:
+    if isinstance(cfg, OrgConfig):
+        table(org_catalog(cfg, args.offline)[1])
+        return 0
+    plan = build_plan(cfg, Lock(root / LOCK_FILE), offline=args.offline, strict=False)
+    table([[s.name, s.spec, f"{s.label} ({s.commit[:7]})", s.origin] for s in plan.sources.values()])
+    return 0
+
+
+def source_add(cfg: ProjectConfig | OrgConfig, args) -> str:
+    name = args.name or default_name(args.repo)
+    if name in cfg.sources:
+        raise AstError(f"source '{name}' already exists (pick another with --name)")
+    cfg.add_source(name, args.repo, args.ref)
+    return name
+
+
+def source_rm(cfg: ProjectConfig | OrgConfig, args) -> str:
+    """Drop a source that no tool in the config refers to any more."""
+    name = args.name
+    if name not in cfg.sources:
+        raise AstError(f"no source '{name}' in {cfg.path.name}")
+    if isinstance(cfg, OrgConfig):
+        named = [t for s in cfg.sets.values() for t in s["tools"] + s["exclude"]]
+    else:
+        named = cfg.added
+    users = sorted({t for t in named if t.startswith(name + ":")})
+    if users:
+        raise AstError(f"source '{name}' is still used by: {', '.join(users)}")
+    cfg.remove_source(name)
+    return name
+
+
 def cmd_use(args) -> int:
     cfg, lock = load_project(args)
     if args.remove:
@@ -186,12 +202,8 @@ def cmd_use(args) -> int:
         raise AstError("give the org repo: `ast use <repo>` (or `ast use --remove`)")
     previous = (cfg.org or {}).get("set")
     cfg.set_org(args.repo, args.ref)
-    plan = build_plan(cfg, lock, offline=args.offline, strict=False)
-    sets = plan.org_config.sets
-    chosen = args.pick or (previous if previous in sets else None)
-    chosen = chosen or (next(iter(sets)) if len(sets) == 1 else None)
-    if chosen and chosen not in sets:
-        raise AstError(f"unknown set '{chosen}'; sets: {', '.join(sorted(sets)) or 'none'}")
+    sets = build_plan(cfg, lock, offline=args.offline, strict=False).org_config.sets
+    chosen = pick_set(args.pick, previous, sets)
     cfg.select_set(chosen)
     code = sync(cfg, lock, args)
     if chosen:
@@ -200,6 +212,16 @@ def cmd_use(args) -> int:
         print(f"using {args.repo}; pick a set with `ast select <set>`:")
         table([[name, s["description"]] for name, s in sets.items()])
     return code
+
+
+def pick_set(asked: str | None, previous: str | None, sets: dict) -> str | None:
+    """The set named with --set; else the one selected before, if the org still has it; else
+    the only set; else none, and the user picks."""
+    chosen = asked or (previous if previous in sets else None)
+    chosen = chosen or (next(iter(sets)) if len(sets) == 1 else None)
+    if chosen and chosen not in sets:
+        raise AstError(f"unknown set '{chosen}'; sets: {', '.join(sorted(sets)) or 'none'}")
+    return chosen
 
 
 def cmd_select(args) -> int:
@@ -231,6 +253,17 @@ def cmd_list(args) -> int:
         if not plan.org_config:
             raise AstError("no org repo in use, so there are no sets to show (run `ast use <org repo>`)")
         return set_tree(plan.org_config.sets, None, cfg.org.get("set"))
+    list_active(root, plan, lock)
+    if cfg.disabled:
+        print("Disabled:")
+        table([[t, plan.origins.get(t, "")] for t in cfg.disabled])
+    if args.available:
+        list_available([t for t in plan.catalog if t not in plan.origins])
+    return 0
+
+
+def list_active(root: Path, plan: Plan, lock: Lock) -> None:
+    """Each wanted tool, where it comes from, and its state: installed, pending or not found."""
     rows = []
     for tool_id, origin in plan.origins.items():
         if tool_id in plan.tools:
@@ -243,15 +276,11 @@ def cmd_list(args) -> int:
         table(rows)
     else:
         print("No active tools. Add one with `ast add <tool>`.")
-    disabled = cfg.disabled
-    if disabled:
-        print("Disabled:")
-        table([[t, plan.origins.get(t, "")] for t in disabled])
-    if args.available:
-        rest = [[t] for t in plan.catalog if t not in plan.origins]
-        print("Available:" if rest else "Available: nothing more")
-        table(rest)
-    return 0
+
+
+def list_available(tool_ids: list[str]) -> None:
+    print("Available:" if tool_ids else "Available: nothing more")
+    table([[t] for t in tool_ids])
 
 
 def set_tree(sets: dict[str, dict], only: str | None, selected: str | None = None) -> int:
@@ -285,21 +314,24 @@ def list_org(org: OrgConfig, args) -> int:
     catalog, _ = org_catalog(org, args.offline)
     used: set[str] = set()
     for name in [args.set] if args.set else sets:
-        resolved = resolve_set(sets, name)
-        used.update(resolved)
-        extends = sets[name]["extends"]
-        print(f"{name}" + (f" (extends {', '.join(extends)})" if extends else "") + ":")
-        table([
-            [t, "" if origin == name else f"from {origin}", "" if t in catalog else "not found in source"]
-            for t, origin in resolved.items()
-        ] or [["(empty)"]])  # fmt: skip
-        if sets[name]["exclude"]:
-            print("  excluded: " + ", ".join(sets[name]["exclude"]))
+        used.update(show_set(sets, name, catalog))
     if args.available:
-        rest = [[t] for t in catalog if t not in used]
-        print("Available:" if rest else "Available: nothing more")
-        table(rest)
+        list_available([t for t in catalog if t not in used])
     return 0
+
+
+def show_set(sets: dict[str, dict], name: str, catalog: dict[str, Tool]) -> dict[str, str]:
+    """Print one set's tools (with the set each comes from) and its excludes; return its tools."""
+    resolved = resolve_set(sets, name)
+    extends = sets[name]["extends"]
+    print(f"{name}" + (f" (extends {', '.join(extends)})" if extends else "") + ":")
+    table([
+        [t, "" if origin == name else f"from {origin}", "" if t in catalog else "not found in source"]
+        for t, origin in resolved.items()
+    ] or [["(empty)"]])  # fmt: skip
+    if sets[name]["exclude"]:
+        print("  excluded: " + ", ".join(sets[name]["exclude"]))
+    return resolved
 
 
 @dataclass
@@ -519,9 +551,14 @@ def moved_origins(plan: Plan, fresh: Plan) -> list[list[str]]:
         rows.append(["org", f"{plan.org['commit'][:7]} -> {fresh.org['commit'][:7]}"])
     for name, src in fresh.sources.items():
         old = plan.sources.get(name)
-        if old and old.commit != src.commit and src.spec != ".":
+        if source_moved(old, src):
             rows.append([name, f"{old.label} ({old.commit[:7]}) -> {src.label} ({src.commit[:7]})"])
     return rows
+
+
+def source_moved(old: Source | None, new: Source) -> bool:
+    """A source of the project moved to another commit (the org's own `.` moves with the org)."""
+    return old is not None and old.commit != new.commit and new.spec != "."
 
 
 def changed_tools(plan: Plan, fresh: Plan) -> list[list[str]]:
@@ -552,24 +589,34 @@ def cmd_set(args) -> int:
     args.org = True
     _, root = find_root(args)
     org = OrgConfig.load(root)
+    return {"list": set_list, "new": set_new, "rm": set_rm}[args.action](org, args)
+
+
+def set_list(org: OrgConfig, args) -> int:
     sets = org.sets
-    if args.action == "list":
-        table([
-            [name, f"{len(resolve_set(sets, name))} tools", ", ".join(s["extends"]), s["description"]]
-            for name, s in sets.items()
-        ], indent="")  # fmt: skip
-        return 0
-    if args.action == "new":
-        if args.name in sets:
-            raise AstError(f"set '{args.name}' already exists")
-        extends = [e for e in (args.extends or "").split(",") if e]
-        unknown = [e for e in extends if e not in sets]
-        if unknown:
-            raise AstError(f"cannot extend unknown set: {', '.join(unknown)}")
-        org.add_set(args.name, extends, args.description or "")
-        org.save()
-        print(f"created set '{args.name}'")
-        return 0
+    table([
+        [name, f"{len(resolve_set(sets, name))} tools", ", ".join(s["extends"]), s["description"]]
+        for name, s in sets.items()
+    ], indent="")  # fmt: skip
+    return 0
+
+
+def set_new(org: OrgConfig, args) -> int:
+    sets = org.sets
+    if args.name in sets:
+        raise AstError(f"set '{args.name}' already exists")
+    extends = [e for e in (args.extends or "").split(",") if e]
+    unknown = [e for e in extends if e not in sets]
+    if unknown:
+        raise AstError(f"cannot extend unknown set: {', '.join(unknown)}")
+    org.add_set(args.name, extends, args.description or "")
+    org.save()
+    print(f"created set '{args.name}'")
+    return 0
+
+
+def set_rm(org: OrgConfig, args) -> int:
+    sets = org.sets
     if args.name not in sets:
         raise AstError(f"unknown set '{args.name}'; sets: {', '.join(sorted(sets)) or 'none'}")
     users = [n for n, s in sets.items() if args.name in s["extends"]]
@@ -603,10 +650,18 @@ def source_prompts(args) -> dict:
     plan = build_plan(ProjectConfig.load(root), Lock(root / LOCK_FILE), offline=args.offline, strict=False)
     for src in plan.sources.values():
         for file in src.repo.files(src.commit):
-            name = file[len(PROMPT_DIR) : -3]
-            if file.startswith(PROMPT_DIR) and file.endswith(".md") and name and "/" not in name:
+            name = prompt_name(file)
+            if name:
                 offer(name, src.name, file, lambda path, s=src: s.repo.read(s.commit, path))
     return found
+
+
+def prompt_name(file: str) -> str | None:
+    """`prompts/<name>.md` in a source repo is the prompt <name>; anything else is not a prompt."""
+    if not (file.startswith(PROMPT_DIR) and file.endswith(".md")):
+        return None
+    name = file[len(PROMPT_DIR) : -3]
+    return name if name and "/" not in name else None
 
 
 def org_steps(name: str, args, offered: dict) -> str | None:

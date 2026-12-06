@@ -23,10 +23,12 @@ catches; raise it for anything the user can act on, and `main` prints it and exi
 
 `cli.find_root` walks up from the working directory. A directory with `ast.toml` is a
 **project**; one with only `ast-org.toml` is an **org repo**. `--org` or `--set` forces org
-mode when both files exist. `list`, `status` and `source` have a project branch and an org
-branch in the same function. `add`, `rm`, `enable` and `disable` share `cli.edit_tools`: it
-loads the set or the project, runs the command's step for each named tool, and saves only
-when every step passed. Each command gives two small steps, one per mode.
+mode when both files exist. `list` and `status` start with a check that hands org mode to
+`list_org` / `status_org`. `source` and `set` pick one function per action (`source_add`,
+`set_new`, ...); the `source_*` ones serve both modes. `add`, `rm`, `enable` and `disable`
+share `cli.edit_tools`: it loads the set or the project, runs the command's step for each
+named tool, and saves only when every step passed. Each command gives two small steps, one
+per mode.
 
 ## Project flow
 
@@ -34,7 +36,9 @@ Every project command that changes something follows the same shape:
 
 1. Load `ProjectConfig` and `Lock`.
 2. `build_plan(strict=False)` to get the catalog, then edit the config **in memory**.
-3. `cli.sync`: `build_plan` again (strict), `apply`, then save config and lock.
+3. `cli.sync`: `build_plan` again (strict), `apply`, then save config and lock;
+   `report_sync` prints the result. Blocked lines go to stderr as `blocked    <tool>: <why>
+   (<way out>)`; `ast prompt` texts rely on that prefix.
 
 Because saving is last, a command that fails leaves both files untouched.
 
