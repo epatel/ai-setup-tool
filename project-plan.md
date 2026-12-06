@@ -91,11 +91,17 @@ publish named sets of tools from one repo, and projects select a set and adjust 
           step 3 use them. 47 tests; health 9.55. Not done: `ast list --new`; adopt step 9
           computes the same from `ast list --available`. Steps 2 and 3 together make 0.4.0
           (a new command).
-    - [ ] 4. `ai-setup`: the checker's `tool_entry_errors` and `main` below aihealth's alert
-          (#8); the code-health card excludes ast-managed paths (`.claude/skills/*`,
-          `.claude/scripts/*`) (#8); a checker warning for references to `agent-setup.json`
-          (#4); the agent-setup card says not to list skills in `CLAUDE.md` (#10); serve
-          `/setup-ast` as text, not `application/octet-stream` (#10).
+    - [x] 4. `ai-setup` (site version 2026-12-06, copies in `ast-repo`): the checker's
+          `tool_entry_errors` is a table of checks and `main` calls `run_checks` (9.22 →
+          9.83; 200,000 entries identical to before), and a non-string tools `form` is an
+          ERROR, not a crash (#8). In an `ast` project the checker warns about lines in
+          `CLAUDE.md`, `AGENTS.md` or own cards that still name `agent-setup.json`,
+          `skills_release` or ai.memention.net/setup; files `ast` installed are skipped
+          (#4). The code-health card excludes ast-installed paths from aihealth, with a
+          changelog item (#8). `ast-repo`'s agent-setup card says not to list skills in
+          `CLAUDE.md`, and names `ast diff`, `ast select --show` and per-tool `--force`
+          (#10). `/setup-ast` gets a `text/plain` location in `vps_ai/nginx` (#10); the live
+          server needs the manual step `deploy-server.sh` prints.
     - Open, for the user: a structured `declined = [...]` key or `ast decline` instead of the
       comment line (a schema change); projects pinning an `ast-repo` tag instead of `HEAD`.
 
