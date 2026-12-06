@@ -66,6 +66,28 @@ publish named sets of tools from one repo, and projects select a set and adjust 
         `model-modifier` did so on 2026-12-05 (checker: 0 errors, 0 warnings in each).
         All three were updated again on 2026-12-06 (agent-skills v2026.12.06, org
         `cbf6f62`; only `ast.lock` changed).
+  - [ ] M5.9 — Act on the feedback from moving `presentation-builder` to `ast` with a
+        standalone adopt (2026-12-06; `../presentation-builder/ast-feedback.md`, items #1–#10).
+    - [x] 1. `ast-repo` prompts (uncommitted): adopt recommends the closest set (#7), tells
+          whether a blocked copy is an unedited older release, reading it on GitHub and not in
+          the cache (#2), tidies a doubled `## Cards` heading and hand-written lines for
+          adopted cards (#3), rewrites prose about the older setup (#4), offers new skills
+          and patterns when run on its own (#1), and keeps the record while a block is
+          undecided (#10). Every checker command uses the project's Python (#9).
+    - [ ] 2. `ast` 0.3.1: `ast status` shows a blocked install as blocked, with the way out,
+          not "pending (run `ast sync`)" (#5); an `ast add` reports other tools' blocks
+          once, as a summary (#6); `@CARDS.md` goes into an existing `## Cards` section
+          instead of a new heading (#3).
+    - [ ] 3. `ast` 0.4.0: `ast diff <tool> [--ref R]`, and a blocked copy that matches an
+          older source commit says so (#2); a set's tools from a project (`ast list --set S`)
+          (#7); maybe `ast list --new` for adopt's offer (#1).
+    - [ ] 4. `ai-setup`: the checker's `tool_entry_errors` and `main` below aihealth's alert
+          (#8); the code-health card excludes ast-managed paths (`.claude/skills/*`,
+          `.claude/scripts/*`) (#8); a checker warning for references to `agent-setup.json`
+          (#4); the agent-setup card says not to list skills in `CLAUDE.md` (#10); serve
+          `/setup-ast` as text, not `application/octet-stream` (#10).
+    - Open, for the user: a structured `declined = [...]` key or `ast decline` instead of the
+      comment line (a schema change); projects pinning an `ast-repo` tag instead of `HEAD`.
 
 ## Decisions
 - 2026-11-22 — Python 3.11+ with uv, not Rust. The work is git, file copies and TOML. Locked.
