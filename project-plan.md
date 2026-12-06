@@ -111,9 +111,9 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   `cli.edit_tools` shared by add/rm/enable/disable, `ast status` split per section,
   `engine.apply` split into an `_Applier`; then tool discovery as one table,
   `catalog._PLACES` (a new kind is a row per folder). Project 7.32 → 8.37, no file at
-  alert; scans #1–#3 (7.32, 8.28, 8.37) are saved in `.aihealth/health.db`. Stopped there on purpose: `build_plan` (cognitive
-  complexity 28) is worth splitting when next changed, and `cmd_source`, `cmd_set`,
-  `cmd_list` are normal subcommand branching.
+  alert. The second round below took on what this one left (`build_plan`, `cmd_source`,
+  `cmd_set`, `cmd_list`). Scans #1–#5 (7.32, 8.28, 8.37, 8.79, 9.53) are saved in
+  `.aihealth/health.db`; save one after each change to the code's health.
 - 2026-12-06 — A second health round, planned in three steps, each proven unchanged by an
   old-vs-new comparison and committed per file. 1. `catalog.py`: `match` split into
   `_parse_query` and `_no_match`, `Tool.from_id`'s check named (8.55 → 9.43; 300,000
@@ -126,7 +126,7 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   `list_available`, `show_set`), `sync`'s output in `report_sync` / `way_out`, `pick_set`
   for `ast use`, and named checks `prompt_name` and `source_moved` (6.38 → 9.13; a
   recording of 47 commands in project and org mode, errors included, was identical).
-  Project 8.79 → 9.53: all 19 files healthy. Left on purpose: `build_parser.command`,
+  Project 8.79 → 9.53 (scan #5): all 19 files healthy. Left on purpose: `build_parser.command`,
   `set_tree`, the two branches of `cmd_rm` and `source_prompts`, and `report_sync` (10).
   Not planned: splitting `cli.py` into modules.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
