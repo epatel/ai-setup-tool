@@ -334,7 +334,10 @@ class _Applier:
         unmanaged_copy = not entry and os.path.lexists(dest)  # a file ast did not install
         if unmanaged_copy and not self.forced(tool_id):
             if tree_hash(dest) != content:
-                self.blocked.append((tool_id, f"not installed: {tool.dest} exists and ast does not manage it"))
+                origin = copy_origin(src, tool, dest)
+                self.blocked.append(
+                    (tool_id, f"not installed: {tool.dest} exists and ast does not manage it; {origin}")
+                )
                 return
             verb = "adopted"  # already there with identical content
         else:
@@ -370,17 +373,30 @@ class _Applier:
         return Tool.from_id(tool_id).name, entry["dest"], entry.get("trigger") or summary(self.root / entry["dest"])
 
 
-def unmanaged_conflict(plan: Plan, root: Path, tool_id: str) -> bool:
-    """Would installing this tool meet a different file that ast did not install? An
-    identical copy is no conflict: `apply` adopts it."""
+def blocking_copy(plan: Plan, root: Path, tool_id: str) -> str | None:
+    """If installing this tool would meet a different file that ast did not install, what
+    that copy is (`copy_origin`); None if the path is free or holds an identical copy, which
+    `apply` adopts."""
     tool = plan.tools[tool_id]
     check_inside(root, tool.dest, tool_id)
     dest = root / tool.dest
     if not os.path.lexists(dest):
-        return False
+        return None
     src = plan.sources[tool.source]
     with tempfile.TemporaryDirectory(prefix="ast-") as tmp:
-        return tree_hash(src.repo.export(src.commit, tool.path, Path(tmp) / "tool")) != tree_hash(dest)
+        same = tree_hash(src.repo.export(src.commit, tool.path, Path(tmp) / "tool")) == tree_hash(dest)
+    return None if same else copy_origin(src, tool, dest)
+
+
+def copy_origin(src: Source, tool: Tool, dest: Path) -> str:
+    """Which version of the tool a copy that ast did not install is: an older release that
+    nobody edited (safe to replace), or no version at all (edited, or from elsewhere)."""
+    want = tree_hash(dest)
+    with tempfile.TemporaryDirectory(prefix="ast-") as tmp:
+        for number, commit in enumerate(src.repo.versions(src.commit, tool.path)):
+            if tree_hash(src.repo.export(commit, tool.path, Path(tmp) / str(number))) == want:
+                return f"it is {src.name} {src.repo.release_name(commit, tool.path)}, unedited"
+    return f"it matches no version in {src.name}"
 
 
 def pending(plan: Plan, lock: Lock) -> list[tuple[str, str]]:

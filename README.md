@@ -49,6 +49,7 @@ no ref means the default branch.
 ```sh
 ast use epatel/ast-repo          # import the org's sources and sets
 ast select                       # list the sets
+ast select --show python-service # the tools of one set
 ast select python-service        # install that set
 ast disable minimal-repro        # turn one of the set's tools off for this project
 ast add ste-writing              # add a tool the set does not have
@@ -127,13 +128,14 @@ Two more things an org prompt can do:
 | `ast init [--org]` | Create `ast.toml`, or `ast-org.toml` for an org repo. |
 | `ast source add <repo> [--name N] [--ref R]` / `rm <name>` / `list` | Manage the repos tools come from. |
 | `ast use <org repo> [--ref R] [--set S]` / `--remove` | Import an org repo's sets, or stop using it. |
-| `ast select [set]` | Select a set; with no name, list the sets. |
+| `ast select [set] [--show]` | Select a set; with no name, list the sets. `--show` lists a set's tools (no name: every set's) and selects nothing. |
 | `ast list [-a]` | Active tools and their state; `-a` adds what else is available. |
 | `ast list --tree` | The org's sets as an inheritance tree: what each set adds (`+`) and excludes (`-`). Works in an org repo and in a project that uses one. |
 | `ast add <tool>...` | Add tools to the project (or to a set: `--set S`). |
 | `ast rm <tool>...` | Remove tools you added (or from a set: `--set S`). |
 | `ast disable <tool>...` / `ast enable <tool>...` | Turn a tool off or on, keeping it in the config. In an org repo: a set's `exclude` list. |
 | `ast status` | Installed tools, local changes, pending config changes, upstream updates. Exits 1 when local files differ from the lock. |
+| `ast diff <tool> [--ref R]` | How the project's copy of a tool differs from its source, at the locked commit or at `R`. Exits 1 when they differ. |
 | `ast sync` | Make installed files match `ast.toml` and `ast.lock`. |
 | `ast update [source]...` | Re-resolve refs (all sources and the org repo, or just the named ones) and reinstall. |
 | `ast set new <name> [--extends A,B]` / `rm <name>` / `list` | Manage sets in an org repo. |

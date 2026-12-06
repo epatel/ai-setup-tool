@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
@@ -19,8 +21,9 @@ from .config import (
     ProjectConfig,
     resolve_set,
 )
-from .engine import LOCK_FILE, Lock, Plan, Source, apply, build_plan, installed_state, pending, unmanaged_conflict
+from .engine import LOCK_FILE, Lock, Plan, Source, apply, blocking_copy, build_plan, installed_state, pending
 from .errors import AstError
+from .fsutil import check_inside
 from .gitrepo import Repo, default_name, is_local, normalize_repo
 from .prompts import BUILTIN, PROMPT_DIR, expand, fill, title
 
@@ -98,15 +101,18 @@ def report_blocked(blocked: list, named: set[str] | None) -> None:
     others = [tool_id for tool_id, _ in blocked if named is not None and tool_id not in named]
     for tool_id, why in blocked:
         if tool_id not in others:
-            print(f"blocked    {tool_id}: {why} ({way_out(why)})", file=sys.stderr)
+            print(f"blocked    {tool_id}: {why} ({way_out(tool_id, why)})", file=sys.stderr)
     if others:
         tools = "tool is" if len(others) == 1 else "tools are"
         print(f"{len(others)} other {tools} still blocked; `ast status` lists them", file=sys.stderr)
 
 
-def way_out(why: str) -> str:
+def way_out(tool_id: str, why: str) -> str:
     """How to clear a blocked change. `ast prompt` relies on the `blocked    ` line prefix."""
-    return "undo the edit, or use --force to discard it" if "local changes" in why else "use --force to overwrite"
+    name = Tool.from_id(tool_id).name
+    if "local changes" in why:
+        return f"undo the edit, or use --force to discard it; `ast diff {name}` shows it"
+    return f"`ast diff {name}` shows the difference; use --force to overwrite"
 
 
 def walk_files(root: Path) -> list[str]:
@@ -251,17 +257,26 @@ def cmd_select(args) -> int:
         raise AstError("no org repo in use (run `ast use <org repo>` first)")
     plan = build_plan(cfg, lock, offline=args.offline, strict=False)
     sets = plan.org_config.sets
-    if not args.name:
-        current = cfg.org.get("set")
-        table([
-            ["*" if name == current else " ", name, f"{len(resolve_set(sets, name))} tools", s["description"]]
-            for name, s in sets.items()
-        ], indent="")  # fmt: skip
-        return 0
-    if args.name not in sets:
+    if args.name and args.name not in sets:
         raise AstError(f"unknown set '{args.name}'; sets: {', '.join(sorted(sets)) or 'none'}")
+    if args.show:
+        for name in [args.name] if args.name else sets:
+            show_set(sets, name, plan.catalog)
+        return 0
+    if not args.name:
+        list_sets(sets, cfg.org.get("set"))
+        return 0
     cfg.select_set(args.name)
     return sync(cfg, lock, args)
+
+
+def list_sets(sets: dict[str, dict], current: str | None) -> None:
+    """The sets with their size and description; the selected one is starred."""
+    table([
+        ["*" if name == current else " ", name, f"{len(resolve_set(sets, name))} tools", s["description"]]
+        for name, s in sets.items()
+    ], indent="")  # fmt: skip
+    print("`ast select --show <set>` lists a set's tools.")
 
 
 def cmd_list(args) -> int:
@@ -496,6 +511,38 @@ def cmd_update(args) -> int:
     return sync(cfg, lock, args, refresh=set(args.sources) or True)
 
 
+def cmd_diff(args) -> int:
+    """Show how the project's copy of a tool differs from its source (at the locked commit,
+    or at --ref). Exit 0 when they are the same, 1 when they differ."""
+    cfg, lock = load_project(args)
+    plan = build_plan(cfg, lock, offline=args.offline, strict=False)
+    tool = match({**{t: Tool.from_id(t) for t in lock.tools}, **plan.catalog}, args.tool)
+    entry = lock.tools.get(tool.id)
+    src = plan.sources.get(tool.source)
+    if src is None:
+        raise AstError(f"source '{tool.source}' of {tool.id} is not configured any more")
+    path, dest = (entry["path"], entry["dest"]) if entry else (tool.path, tool.dest)
+    check_inside(cfg.root, dest, tool.id)
+    if not os.path.lexists(cfg.root / dest):
+        raise AstError(f"{dest} does not exist (`ast sync` installs it)")
+    commit = src.repo.resolve(args.ref)[0] if args.ref else entry["commit"] if entry else src.commit
+    label = f"{src.name} {src.repo.release_name(commit, path)}"
+    with tempfile.TemporaryDirectory(prefix="ast-") as tmp:
+        staged = src.repo.export(commit, path, Path(tmp))
+        proc = subprocess.run(
+            ["git", "diff", "--no-index", "--no-color", "--", str(staged), dest],
+            cwd=cfg.root, capture_output=True, text=True, check=False,
+        )  # fmt: skip
+    if proc.returncode == 0:
+        print(f"{dest} is the same as {label}")
+        return 0
+    if proc.returncode != 1:
+        raise AstError(f"git diff failed: {proc.stderr.strip()}")
+    print(f"--- {label}\n+++ {dest} (this project)")
+    print(proc.stdout.replace(str(staged).lstrip("/"), label.replace(" ", "@")), end="")
+    return 1
+
+
 def cmd_status(args) -> int:
     """Where the tools come from, their state on disk, pending config changes, and updates.
 
@@ -548,10 +595,11 @@ def show_pending(root: Path, plan: Plan, lock: Lock) -> bool:
 def pending_note(root: Path, plan: Plan, lock: Lock, verb: str, tool_id: str) -> str:
     """Why `ast sync` would not make this change, and the way out; empty if it would."""
     if verb == "install":
-        if not unmanaged_conflict(plan, root, tool_id):
+        origin = blocking_copy(plan, root, tool_id)
+        if origin is None:
             return ""
         dest, name = plan.tools[tool_id].dest, Tool.from_id(tool_id).name
-        return f"blocked: {dest} exists and ast does not manage it (compare it, then `ast add {name} --force`)"
+        return f"blocked: {dest} exists and ast does not manage it; {origin} (`ast diff {name}`, then `ast add {name} --force`)"
     entry = lock.tools.get(tool_id)
     edited = entry is not None and installed_state(root, entry) == "modified"
     return "blocked: local changes (undo the edit, or `ast sync --force`)" if edited else ""
@@ -781,6 +829,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = command("select", cmd_select, "select a set from the org repo (no name: list the sets)", force=True)
     p.add_argument("name", nargs="?")
+    p.add_argument("--show", action="store_true", help="list the set's tools (no name: every set's) and select nothing")
 
     p = command("list", cmd_list, "list active tools", set_=True)
     p.add_argument("-a", "--available", action="store_true", help="also list tools not in use")
@@ -793,6 +842,9 @@ def build_parser() -> argparse.ArgumentParser:
         "disable", cmd_toggle, "turn a tool off without removing it from the config", tools=True, set_=True, force=True
     )
     command("status", cmd_status, "show installed tools, local changes and available updates")
+    p = command("diff", cmd_diff, "show how a tool's copy in the project differs from its source")
+    p.add_argument("tool", help="name, kind/name or source:kind/name")
+    p.add_argument("--ref", help="compare with this tag, branch or commit of the source (default: the locked one)")
     command("sync", cmd_sync, "make installed files match ast.toml and ast.lock", force=True)
     p = command("update", cmd_update, "move sources to the newest commit of their ref and reinstall", force=True)
     p.add_argument("sources", nargs="*", metavar="source", help="only these sources (default: all, and the org repo)")

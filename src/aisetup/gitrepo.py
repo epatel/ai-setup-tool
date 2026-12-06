@@ -67,14 +67,14 @@ def _hint(reason: str) -> str:
 
 
 def _git(
-    *args: str, git_dir: Path | None = None, check: bool = True, what: str | None = None
+    *args: str, git_dir: Path | None = None, check: bool = True, what: str | None = None, stdin: bytes | None = None
 ) -> subprocess.CompletedProcess:
     cmd = ["git"]
     if git_dir is not None:
         cmd += ["--git-dir", str(git_dir)]
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     try:
-        proc = subprocess.run([*cmd, *args], capture_output=True, env=env, check=False)
+        proc = subprocess.run([*cmd, *args], input=stdin, capture_output=True, env=env, check=False)
     except FileNotFoundError:
         raise AstError("git is not installed or not on PATH") from None
     if check and proc.returncode:
@@ -139,6 +139,23 @@ class Repo:
     def tree_id(self, commit: str, path: str) -> str:
         """Git object id of a file or directory at a commit: changes when its content does."""
         return _git("rev-parse", f"{commit}:{path}", git_dir=self.dir).stdout.decode().strip()
+
+    def versions(self, commit: str, path: str, limit: int = 50) -> list[str]:
+        """The commits up to `commit` that changed `path` and still have it, newest first:
+        one per version of a tool."""
+        out = _git(
+            "log", f"--max-count={limit}", "--format=%H", "--diff-filter=ACMRT", commit, "--", path, git_dir=self.dir
+        ).stdout.decode()
+        return out.split()
+
+    def release_name(self, commit: str, path: str) -> str:
+        """The newest tag that has `path` as it is at `commit`, else the short commit."""
+        oid = self.tree_id(commit, path)
+        tags = _git("tag", "--list", git_dir=self.dir).stdout.decode().split()
+        query = "".join(f"{tag}:{path}\n" for tag in tags).encode()
+        out = _git("cat-file", "--batch-check=%(objectname)", git_dir=self.dir, stdin=query).stdout.decode()
+        same = [tag for tag, line in zip(tags, out.splitlines(), strict=True) if line == oid]
+        return max(same, key=version_key) if same else commit[:7]
 
     def read(self, commit: str, path: str) -> str | None:
         proc = _git("show", f"{commit}:{path}", git_dir=self.dir, check=False)

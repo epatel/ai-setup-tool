@@ -229,13 +229,17 @@ add = [
 that <code>ast</code> did not install. The tool is reported as <em>blocked</em>, together with
 a way out, and the command exits 1:</p>
 <pre><code><span class="p">$ </span>ast add review-agentic-setup
-<span class="w">blocked</span>    agent-skills:skill/review-agentic-setup: exists and ast does not manage it (use --force to overwrite)
+<span class="w">blocked</span>    agent-skills:skill/review-agentic-setup: not installed: .claude/skills/review-agentic-setup
+           exists and ast does not manage it; it is agent-skills v2026.11.22, unedited
+           (`ast diff review-agentic-setup` shows the difference; use --force to overwrite)
 
-<span class="p">$ </span>git diff --no-index .claude/skills/review-agentic-setup /path/to/release   <span class="c"># look first</span>
-<span class="p">$ </span>ast add review-agentic-setup --force                                     <span class="c"># then decide</span></code></pre>
+<span class="p">$ </span>ast diff review-agentic-setup              <span class="c"># look first</span>
+<span class="p">$ </span>ast add review-agentic-setup --force       <span class="c"># then decide</span></code></pre>
 <div class="note"><strong>Rule of thumb:</strong> look at the diff before you use <code>--force</code>. A
 blocked tool is either an older release that nobody edited, which is safe to replace, or
-it has local edits that someone wanted. <code>ast add &lt;tool&gt; --force</code> overwrites only
+it has local edits that someone wanted. <code>ast</code> tells which: <em>it is &lt;source&gt;
+&lt;release&gt;, unedited</em>, or <em>it matches no version</em>. <code>ast diff &lt;tool&gt;</code> compares the copy with
+the locked release, or with any tag through <code>--ref</code>. <code>ast add &lt;tool&gt; --force</code> overwrites only
 the tools you name, and <code>ast status</code> lists every tool that is still blocked.</div>
 
 <p>To make the files on disk match <code>ast.toml</code> and <code>ast.lock</code> again, for
@@ -247,6 +251,7 @@ locally. <a href="https://github.com/epatel/ast-repo">epatel/ast-repo</a> is a p
 that you can try:</p>
 <pre><code><span class="p">$ </span>ast use epatel/ast-repo
 <span class="p">$ </span>ast select                       <span class="c"># list the sets</span>
+<span class="p">$ </span>ast select --show python-service <span class="c"># the tools of one set</span>
 <span class="p">$ </span>ast list --tree                  <span class="c"># how the sets build on each other</span>
 <span class="o">default  (4 tools)  Baseline for every project
 ├── python-service  (10 tools)  Python services and command-line tools
@@ -359,11 +364,12 @@ decides from a one-line index entry. <code>ast</code> keeps that index for you:<
   <tr><td><code>ast init [--org]</code></td><td>Create <code>ast.toml</code>, or <code>ast-org.toml</code> for an org repo.</td></tr>
   <tr><td><code>ast source add &lt;repo&gt; [--name N] [--ref R]</code> · <code>rm</code> · <code>list</code></td><td>Manage the repos that tools come from.</td></tr>
   <tr><td><code>ast use &lt;org repo&gt; [--ref R] [--set S]</code> · <code>--remove</code></td><td>Import an org repo's sets, or stop using it.</td></tr>
-  <tr><td><code>ast select [set]</code></td><td>Select a set. With no name, list the sets.</td></tr>
+  <tr><td><code>ast select [set]</code> · <code>--show</code></td><td>Select a set. With no name, list the sets. <code>--show</code> lists a set's tools and selects nothing.</td></tr>
   <tr><td><code>ast list [-a]</code> · <code>--tree</code></td><td>Active tools and their state. <code>-a</code> also lists the available tools, and <code>--tree</code> shows the sets as a tree.</td></tr>
   <tr><td><code>ast add</code> · <code>rm</code> <code>&lt;tool&gt;…</code></td><td>Add or remove tools in the project, or in a set with <code>--set S</code>.</td></tr>
   <tr><td><code>ast disable</code> · <code>enable</code> <code>&lt;tool&gt;…</code></td><td>Turn a tool off or on, and keep it in the config.</td></tr>
   <tr><td><code>ast status</code></td><td>Installed tools, local changes, pending changes and upstream updates.</td></tr>
+  <tr><td><code>ast diff &lt;tool&gt; [--ref R]</code></td><td>How the project's copy of a tool differs from its source: the locked release, or <code>R</code>.</td></tr>
   <tr><td><code>ast sync</code></td><td>Make the installed files match <code>ast.toml</code> and <code>ast.lock</code>.</td></tr>
   <tr><td><code>ast update [source]…</code></td><td>Resolve the refs again and reinstall.</td></tr>
   <tr><td><code>ast set new &lt;name&gt; [--extends A,B]</code> · <code>rm</code> · <code>list</code></td><td>Manage the sets in an org repo.</td></tr>

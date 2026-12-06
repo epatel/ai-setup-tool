@@ -67,8 +67,9 @@ to date with the `ast` command. Do the steps in order. Do not make a commit.
 2. Show the user the list under `updates available`: the sources that moved, and each
    tool that the update will install, update or remove.
 3. Run `ast update`. Do not use `--force`.
-   - For each `blocked` line, show `git diff -- <path>` for that tool and ask the user:
-     keep the local version, or overwrite it. Overwrite only the tools the user names.
+   - For each `blocked` line, show `ast diff <tool>` (the local copy against the new
+     release) and ask the user: keep the local version, or overwrite it. Overwrite only the
+     tools the user names, each with `ast add <tool> --force`, which touches only that tool.
 4. Review what changed. The installed files are instructions that every agent in this
    project follows, so read them as a change to the project.
    - Run `git status --short` and `git diff --stat`.
@@ -103,9 +104,11 @@ Do the steps in order. Do not make a commit, and do not use `--force`.
 6. Run `ast add <tool>` for each tool that a source offers and the project has.
    - `adopted` means the copy in the project is the same as the source. ast manages it now.
    - `blocked ... exists and ast does not manage it` means the copy is different from the
-     source. Do not overwrite it. Show the user the difference: the copy can be an older
-     release, or it can have local edits. Let the user choose for each one: take the
-     source version (`ast add <tool> --force`), or keep the copy outside ast.
+     source. Do not overwrite it. The line says what the copy is: `it is <source> <release>,
+     unedited` (an older release, safe to replace), or `it matches no version` (local
+     edits, or another origin). Show the user `ast diff <tool>`. Let the user choose for
+     each one: take the source version (`ast add <tool> --force`, which overwrites only that
+     tool), or keep the copy outside ast.
 7. Run `ast status`. Every tool that ast manages must be `ok`.
 8. Report to the user: the tools adopted, the tools left alone and why, and the files to
    commit (`ast.toml`, `ast.lock`, and `CARDS.md` and `CLAUDE.md` if they changed, and

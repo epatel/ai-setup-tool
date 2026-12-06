@@ -56,6 +56,11 @@ rewrites the lock in memory. One run is an `_Applier`, in this order: `check_pat
 path, before any write), `remove_unwanted`, `install` for each tool (which decides between
 keep, update, restore, adopt and blocked), then `index_cards`.
 
+Read-only project commands: `ast status` (`show_*` per section), `ast list`, `ast select
+--show` (a set's tools through `show_set`, as in an org repo) and `ast diff`, which exports
+the tool at the locked commit (or `--ref`) into a temporary directory and runs `git diff
+--no-index` against the project's copy.
+
 ## Org flow
 
 Org-mode commands edit `ast-org.toml` directly through `OrgConfig`. There is no lock and

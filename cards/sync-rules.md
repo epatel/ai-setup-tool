@@ -58,6 +58,12 @@ planned content, so a source can improve its index line without changing the car
 - `ast status` marks a pending install as blocked when its destination holds a different
   file that `ast` did not install (`engine.unmanaged_conflict` exports the tool to compare);
   an identical copy is not blocked, because `apply` adopts it.
+- A blocked unmanaged copy is described by `engine.copy_origin`: it exports each version of
+  the tool (`Repo.versions`: the commits up to the locked one that changed its path, at most
+  50) and compares content hashes. A match is named by `Repo.release_name`, the newest tag
+  with the same object id at that path: `it is <source> <tag>, unedited`, safe to replace.
+  No match: `it matches no version in <source>`. Both `apply` and `ast status` say it, and
+  `ast diff <tool> [--ref R]` shows the difference without sending anyone into the cache.
 - Removing a tool also removes parent directories it leaves empty, up to the project root.
 - Every destination, in the plan and in the lock, must be inside the project root. All of
   them are checked before anything is removed or written (`fsutil.check_inside`): the

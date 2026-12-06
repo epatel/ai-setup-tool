@@ -177,3 +177,15 @@ def test_tool_edits_in_a_project_say_what_happened_and_save_all_or_nothing(ast, 
     assert '"tools:skill/alpha"' not in (project / "ast.toml").read_text()
     assert ast(project, "disable", "alpha")[0] == 0 and ast(project, "rm", "ship")[0] == 0
     assert not (project / ".claude/skills/alpha").exists() and not (project / ".claude/commands/ship.md").exists()
+
+
+def test_a_project_can_see_what_a_set_holds_before_selecting_it(ast, project, org):
+    ast(project, "use", "../org")
+    assert "`ast select --show <set>`" in ast(project, "select")[1]
+    code, out, _ = ast(project, "select", "proj-fenix", "--show")
+    assert code == 0 and "proj-fenix (extends default):" in out
+    assert "tools:skill/alpha      from default" in out and "excluded: tools:skill/beta" in out
+    assert "default:" not in out and not (project / ".claude").exists()
+    assert "default:" in ast(project, "select", "--show")[1]
+    code, _, err = ast(project, "select", "nope", "--show")
+    assert code == 2 and "unknown set 'nope'" in err

@@ -74,16 +74,23 @@ publish named sets of tools from one repo, and projects select a set and adjust 
           adopted cards (#3), rewrites prose about the older setup (#4), offers new skills
           and patterns when run on its own (#1), and keeps the record while a block is
           undecided (#10). Every checker command uses the project's Python (#9).
-    - [x] 2. For `ast` 0.3.1 (done, not released): `ast status` marks a pending install
+    - [x] 2. For the next release (done, not released): `ast status` marks a pending install
           blocked when a different, unmanaged file is in the way, with `ast add <tool>
           --force` as the way out; an identical copy is not blocked (#5). `add`, `rm`,
           `enable` and `disable` report other tools' blocks as one line (#6), and their
           `--force` reaches only the named tools: before, `ast add X --force`, which the
           adopt prompt uses, also overwrote every other blocked tool. `@CARDS.md` goes
           under an existing `Cards` heading (#3). 45 tests; health 9.55, all files healthy.
-    - [ ] 3. `ast` 0.4.0: `ast diff <tool> [--ref R]`, and a blocked copy that matches an
-          older source commit says so (#2); a set's tools from a project (`ast list --set S`)
-          (#7); maybe `ast list --new` for adopt's offer (#1).
+    - [x] 3. For the next release (done, not released): a blocked unmanaged copy says what
+          it is, in `apply` and in `ast status`: `it is <source> <tag>, unedited` or `it
+          matches no version in <source>` (#2; it compares each version of the tool's path,
+          up to 50). `ast diff <tool> [--ref R]` shows the copy against the locked release or
+          any ref, so no prompt sends an agent into the cache (#2). `ast select --show [set]`
+          lists a set's tools from a project (#7; not `ast list --set`, because `--set`
+          switches to org mode). The built-in adopt and update prompts and `ast-repo`'s adopt
+          step 3 use them. 47 tests; health 9.55. Not done: `ast list --new`; adopt step 9
+          computes the same from `ast list --available`. Steps 2 and 3 together make 0.4.0
+          (a new command).
     - [ ] 4. `ai-setup`: the checker's `tool_entry_errors` and `main` below aihealth's alert
           (#8); the code-health card excludes ast-managed paths (`.claude/skills/*`,
           `.claude/scripts/*`) (#8); a checker warning for references to `agent-setup.json`
@@ -167,7 +174,7 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 45 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 47 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
 release v0.3.0 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
 state files are written atomically, tags deleted upstream are pruned from the repo cache,
@@ -183,9 +190,10 @@ now cover skills like /setup does. Its `default` set now leaves only what /setup
 (fresh); both passed. M5.8 is done. Paused there: switch /setup (the last step of M5.7). M5.6 is live: `setup-ast` moves /setup projects to
 `ast` with `ast prompt adopt epatel/ast-repo`. M5.9 (feedback from moving
 `presentation-builder`) is under way: the adopt prompt fixes are pushed in `ast-repo`, and
-the `ast` fixes for blocked tools and the cards heading are on `main`, not yet released.
-Next: release 0.3.1 and pin `setup-ast` to it (only when the user asks), then step 3
-(`ast diff`, a set's tools from a project).
+the `ast` fixes (blocked tools, the cards heading, `ast diff`, `ast select --show`) are on
+`main`.
+Steps 2 and 3 are on `main`, not yet released. Next: release 0.4.0 and pin `setup-ast` to
+it (only when the user asks), then step 4 (in `ai-setup`).
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.

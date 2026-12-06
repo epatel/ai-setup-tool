@@ -319,3 +319,29 @@ def test_cards_are_linked_under_an_existing_cards_heading(ast, project, source):
     assert (project / "CLAUDE.md").read_text() == (
         "# My project\n\n## Cards\n\n@CARDS.md\n\n- [mine](cards/mine.md) — my own card\n\n## More\n"
     )
+
+
+def test_a_blocked_copy_says_which_release_it_is_and_diff_shows_it(ast, project, source):
+    git(source, "tag", "v1.0")
+    commit(source, {"alpha/SKILL.md": "alpha v2\n"}, tag="v1.1")
+    mine = project / ".claude/skills/alpha"
+    (mine / "references").mkdir(parents=True)
+    (mine / "SKILL.md").write_text("alpha v1\n")
+    (mine / "references/notes.md").write_text("notes\n")
+    ast(project, "source", "add", "../tools", "--ref", "latest-tag")
+
+    code, _, err = ast(project, "add", "alpha")
+    assert code == 1 and "it is tools v1.0, unedited" in err and "`ast diff alpha` shows the difference" in err
+    row = next(line for line in ast(project, "status")[1].splitlines() if "tools:skill/alpha" in line)
+    assert "it is tools v1.0, unedited" in row
+
+    code, out, _ = ast(project, "diff", "alpha")
+    assert code == 1 and "--- tools v1.1" in out and "-alpha v2" in out and "+alpha v1" in out
+    assert ast(project, "diff", "alpha", "--ref", "v1.0") == (0, ".claude/skills/alpha is the same as tools v1.0\n", "")
+
+    (mine / "SKILL.md").write_text("alpha v1, edited\n")
+    assert "it matches no version in tools" in ast(project, "add", "alpha")[2]
+    assert ast(project, "add", "alpha", "--force")[0] == 0
+    assert ast(project, "diff", "alpha")[0] == 0
+    code, _, err = ast(project, "diff", "nope")
+    assert code == 2
