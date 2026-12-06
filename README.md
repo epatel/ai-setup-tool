@@ -1,6 +1,7 @@
 [![CI](https://github.com/epatel/ai-setup-tool/actions/workflows/ci.yml/badge.svg)](https://github.com/epatel/ai-setup-tool/actions/workflows/ci.yml)
 [![Audit](https://github.com/epatel/ai-setup-tool/actions/workflows/audit.yml/badge.svg)](https://github.com/epatel/ai-setup-tool/actions/workflows/audit.yml)
 [![Release](https://img.shields.io/github/v/release/epatel/ai-setup-tool)](https://github.com/epatel/ai-setup-tool/releases/latest)
+[![Code health](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/epatel/ai-setup-tool/badges/aihealth.json)](https://github.com/epatel/ai-setup-tool/actions/workflows/health.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/epatel/ai-setup-tool/badge)](https://scorecard.dev/viewer/?uri=github.com/epatel/ai-setup-tool)
 
 <a href="https://claude.ai"><img src="made-with-claude.png" height="32" alt="Made with Claude"></a>
