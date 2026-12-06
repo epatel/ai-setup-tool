@@ -181,7 +181,11 @@ to 4 are done, step 1 is live as a trial (pinned to v0.3.0), and `ast-repo`'s se
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
 `steely` is the first real project on `ast`, switched by hand from a /setup run. Agents following `setup-ast` moved `tiiny-models` (adopt) and set up `model-modifier`
 (fresh); both passed. M5.8 is done. Paused there: switch /setup (the last step of M5.7). M5.6 is live: `setup-ast` moves /setup projects to
-`ast` with `ast prompt adopt epatel/ast-repo`.
+`ast` with `ast prompt adopt epatel/ast-repo`. M5.9 (feedback from moving
+`presentation-builder`) is under way: the adopt prompt fixes are pushed in `ast-repo`, and
+the `ast` fixes for blocked tools and the cards heading are on `main`, not yet released.
+Next: release 0.3.1 and pin `setup-ast` to it (only when the user asks), then step 3
+(`ast diff`, a set's tools from a project).
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
