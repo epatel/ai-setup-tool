@@ -120,6 +120,8 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   file of the `badges` branch when the score changed; shields.io reads it from
   raw.githubusercontent.com. Only that job has `contents: write`. Bump the pinned commit
   by hand when aihealth releases (Dependabot does not see a git URL in a `pip install`).
+  Live since 2026-12-06 at 9.53. A new badge URL can show "resource not found" for ~5
+  minutes: raw.githubusercontent.com caches a 404 fetched before the branch existed.
 - 2026-12-06 — A second health round, planned in three steps, each proven unchanged by an
   old-vs-new comparison and committed per file. 1. `catalog.py`: `match` split into
   `_parse_query` and `_no_match`, `Tool.from_id`'s check named (8.55 → 9.43; 300,000
