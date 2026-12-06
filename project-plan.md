@@ -121,11 +121,14 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   `_pin`, `_lock_matches`) and `_choose_tools`; `_Applier` takes `tool` without a separate
   id; `_remove` and `tree_hash` conditions named (6.98 → 10.00, 0 findings; `build_plan`
   identical on 4 projects × 4 refresh modes and 4 error cases, `apply` recording identical).
-  Project 8.37 → 8.79. 3. `cli.py` (6.38), not started, to decide after 1 and 2:
-  `cmd_source` and `cmd_set` as one function per action, `cmd_list` / `list_org` per
-  section like `status`, the output of `sync` in `report_sync`, `cmd_use --remove` apart,
-  and named conditions in `source_prompts` and `moved_origins`. Leave `build_parser.command`,
-  `set_tree` and `cmd_rm`. Not planned: splitting `cli.py` into modules.
+  Project 8.37 → 8.79 (scan #4). 3. `cli.py`: `source` and `set` as one function per
+  action (`source_add`, `set_new`, ...), `list` per section (`list_active`,
+  `list_available`, `show_set`), `sync`'s output in `report_sync` / `way_out`, `pick_set`
+  for `ast use`, and named checks `prompt_name` and `source_moved` (6.38 → 9.13; a
+  recording of 47 commands in project and org mode, errors included, was identical).
+  Project 8.79 → 9.53: all 19 files healthy. Left on purpose: `build_parser.command`,
+  `set_tree`, the two branches of `cmd_rm` and `source_prompts`, and `report_sync` (10).
+  Not planned: splitting `cli.py` into modules.
 - 2026-12-05 — agent-skills' own `cards/standing-defaults.md` shows up as a tool, a
   duplicate of `org:card/standing-defaults`. A prompt note in `ast-repo` covers it; no
   source-level exclude in `ast` for now.
