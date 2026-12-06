@@ -19,7 +19,7 @@ from .config import (
     ProjectConfig,
     resolve_set,
 )
-from .engine import LOCK_FILE, Lock, Plan, Source, apply, build_plan, installed_state, pending
+from .engine import LOCK_FILE, Lock, Plan, Source, apply, build_plan, installed_state, pending, unmanaged_conflict
 from .errors import AstError
 from .gitrepo import Repo, default_name, is_local, normalize_repo
 from .prompts import BUILTIN, PROMPT_DIR, expand, fill, title
@@ -57,30 +57,51 @@ def load_project(args) -> tuple[ProjectConfig, Lock]:
 
 
 def sync(cfg: ProjectConfig, lock: Lock, args, refresh: bool | set[str] = False) -> int:
-    """Apply the config to the project's files, then save config and lock."""
+    """Apply the config to the project's files, then save config and lock.
+
+    `args.named` is the tools a command named (`ast add X`): `--force` reaches only those,
+    and what stays blocked for the others is reported as one line.
+    """
     plan = build_plan(cfg, lock, refresh=refresh, offline=args.offline)
     before = {name: (s.get("commit"), s.get("label")) for name, s in lock.sources.items()}
-    actions, blocked = apply(plan, cfg.root, lock, force=getattr(args, "force", False))
+    named = getattr(args, "named", None)
+    force = getattr(args, "force", False)
+    actions, blocked = apply(plan, cfg.root, lock, force=named if force and named is not None else force)
     cfg.save()
     lock.save()
-    report_sync(plan, before, actions, blocked)
+    report_moves(plan, before)
+    report_actions(actions, blocked)
+    report_blocked(blocked, named)
     return 1 if blocked else 0
 
 
-def report_sync(plan: Plan, before: dict, actions: list, blocked: list) -> None:
-    """Print the sources that moved, what was done, and (on stderr) what was left alone and why."""
+def report_moves(plan: Plan, before: dict) -> None:
+    """Print each source that moved to another commit."""
     for src in plan.sources.values():
         old, old_label = before.get(src.name, (None, None))
         if old and old != src.commit:
             was = f"{old_label} ({old[:7]})" if old_label else old[:7]
             print(f"{src.name}: {was} -> {src.label} ({src.commit[:7]})")
+
+
+def report_actions(actions: list, blocked: list) -> None:
     for verb, tool_id in actions:
         note = "  (local changes kept)" if verb == "modified" else ""
         print(f"{verb:<10} {tool_id}{note}")
-    for tool_id, why in blocked:
-        print(f"blocked    {tool_id}: {why} ({way_out(why)})", file=sys.stderr)
     if not actions and not blocked:
         print("up to date")
+
+
+def report_blocked(blocked: list, named: set[str] | None) -> None:
+    """On stderr: each blocked tool the command named (all, if it named none), and why;
+    the other blocked tools as one line."""
+    others = [tool_id for tool_id, _ in blocked if named is not None and tool_id not in named]
+    for tool_id, why in blocked:
+        if tool_id not in others:
+            print(f"blocked    {tool_id}: {why} ({way_out(why)})", file=sys.stderr)
+    if others:
+        tools = "tool is" if len(others) == 1 else "tools are"
+        print(f"{len(others)} other {tools} still blocked; `ast status` lists them", file=sys.stderr)
 
 
 def way_out(why: str) -> str:
@@ -360,8 +381,8 @@ def edit_tools(args, org_step, project_step) -> int:
     """Run a step for each tool named on the command line: in an org set, or in the project.
 
     `org_step(query, edit)` changes `edit.current` and returns the line to print; the set is
-    saved at the end. `project_step(query, edit)` changes `edit.added` / `edit.disabled`; the
-    project then syncs. A step raises AstError to stop before anything is saved.
+    saved at the end. `project_step(query, edit)` changes `edit.added` / `edit.disabled` and returns
+    the tool id; the project then syncs, with `--force` for those tools only. A step raises AstError to stop before anything is saved.
     """
     mode, root = find_root(args)
     if mode == "org":
@@ -376,8 +397,7 @@ def edit_tools(args, org_step, project_step) -> int:
         return 0
     cfg, lock = ProjectConfig.load(root), Lock(root / LOCK_FILE)
     edit = ProjectEdit(build_plan(cfg, lock, offline=args.offline, strict=False), cfg.added, cfg.disabled)
-    for query in args.tools:
-        project_step(query, edit)
+    args.named = {project_step(query, edit) for query in args.tools}
     cfg.set_tools(edit.added, edit.disabled)
     return sync(cfg, lock, args)
 
@@ -391,12 +411,13 @@ def cmd_add(args) -> int:
             e.current["tools"].append(tool_id)
         return f"{tool_id} is in set '{e.name}'"
 
-    def in_project(query: str, e: ProjectEdit) -> None:
+    def in_project(query: str, e: ProjectEdit) -> str:
         tool_id = match(e.plan.catalog, query).id
         if tool_id in e.disabled:
             e.disabled.remove(tool_id)
         if tool_id not in e.plan.set_tools and tool_id not in e.added:
             e.added.append(tool_id)
+        return tool_id
 
     return edit_tools(args, in_set, in_project)
 
@@ -413,7 +434,7 @@ def cmd_rm(args) -> int:
         e.current["tools"].remove(tool_id)
         return f"removed {tool_id} from set '{e.name}'"
 
-    def in_project(query: str, e: ProjectEdit) -> None:
+    def in_project(query: str, e: ProjectEdit) -> str:
         tool_id = resolve_id(query, e.plan.catalog, set(e.plan.origins) | set(e.disabled))
         if tool_id not in e.added:
             if tool_id in e.plan.set_tools:
@@ -425,6 +446,7 @@ def cmd_rm(args) -> int:
         e.added.remove(tool_id)
         if tool_id in e.disabled and tool_id not in e.plan.set_tools:
             e.disabled.remove(tool_id)
+        return tool_id
 
     return edit_tools(args, in_set, in_project)
 
@@ -446,7 +468,7 @@ def cmd_toggle(args) -> int:
             e.current["exclude"].append(tool_id)
         return f"{tool_id} {'included in' if enable else 'excluded from'} set '{e.name}'"
 
-    def in_project(query: str, e: ProjectEdit) -> None:
+    def in_project(query: str, e: ProjectEdit) -> str:
         tool_id = resolve_id(query, e.plan.catalog, set(e.plan.origins) | set(e.disabled))
         if tool_id not in e.plan.origins:
             raise AstError(f"{tool_id} is not part of this project (add it with `ast add {query}`)")
@@ -454,6 +476,7 @@ def cmd_toggle(args) -> int:
             e.disabled.remove(tool_id)
         elif not enable and tool_id not in e.disabled:
             e.disabled.append(tool_id)
+        return tool_id
 
     return edit_tools(args, in_set, in_project)
 
@@ -517,13 +540,21 @@ def show_pending(root: Path, plan: Plan, lock: Lock) -> bool:
     if not changes and not plan.missing:
         return False
     print("pending (run `ast sync`):")
-    rows = []
-    for verb, tool_id in changes:
-        entry = lock.tools.get(tool_id)
-        stuck = verb != "install" and entry and installed_state(root, entry) == "modified"
-        rows.append([verb, tool_id, "blocked: local changes (undo the edit, or `ast sync --force`)" if stuck else ""])
+    rows = [[verb, tool_id, pending_note(root, plan, lock, verb, tool_id)] for verb, tool_id in changes]
     table(rows + [["not found", t, ""] for t in plan.missing])
     return True
+
+
+def pending_note(root: Path, plan: Plan, lock: Lock, verb: str, tool_id: str) -> str:
+    """Why `ast sync` would not make this change, and the way out; empty if it would."""
+    if verb == "install":
+        if not unmanaged_conflict(plan, root, tool_id):
+            return ""
+        dest, name = plan.tools[tool_id].dest, Tool.from_id(tool_id).name
+        return f"blocked: {dest} exists and ast does not manage it (compare it, then `ast add {name} --force`)"
+    entry = lock.tools.get(tool_id)
+    edited = entry is not None and installed_state(root, entry) == "modified"
+    return "blocked: local changes (undo the edit, or `ast sync --force`)" if edited else ""
 
 
 def show_updates(cfg: ProjectConfig, lock: Lock, plan: Plan) -> None:

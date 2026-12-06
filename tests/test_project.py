@@ -272,3 +272,50 @@ def test_a_repo_that_cannot_be_read_is_explained_without_internals(ast, project,
     assert code == 2 and f"cannot read {missing}:" in err
     assert "--bare" not in err and ".tmp" not in err and "fatal:" not in err
     assert err.count("\n") == 1  # one line
+
+
+def test_status_shows_an_unmanaged_copy_as_blocked(ast, project, source):
+    mine = project / ".claude/skills/alpha/SKILL.md"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("hand written\n")
+    ast(project, "source", "add", "../tools")
+    assert ast(project, "add", "alpha")[0] == 1
+    code, out, _ = ast(project, "status")
+    row = next(line for line in out.splitlines() if "install" in line and "tools:skill/alpha" in line)
+    assert code == 1 and "exists and ast does not manage it" in row and "`ast add alpha --force`" in row
+
+    # an identical copy is no block: sync adopts it
+    mine.write_text("alpha v1\n")
+    (mine.parent / "references").mkdir()
+    (mine.parent / "references/notes.md").write_text("notes\n")
+    row = next(line for line in ast(project, "status")[1].splitlines() if "tools:skill/alpha" in line)
+    assert "blocked" not in row
+    assert "adopted    tools:skill/alpha" in ast(project, "sync")[1]
+
+
+def test_add_reports_other_blocks_once_and_force_reaches_only_the_named_tools(ast, project, source):
+    for path in (".claude/skills/alpha/SKILL.md", ".claude/commands/ship.md"):
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        (project / path).write_text("hand written\n")
+    ast(project, "source", "add", "../tools")
+    code, _, err = ast(project, "add", "alpha", "ship")
+    assert code == 1 and "blocked    tools:skill/alpha" in err and "blocked    tools:command/ship" in err
+
+    code, out, err = ast(project, "add", "beta")
+    assert "installed  tools:skill/beta" in out
+    assert "blocked    " not in err and "2 other tools are still blocked; `ast status` lists them" in err
+
+    code, out, err = ast(project, "add", "alpha", "--force")
+    assert "installed  tools:skill/alpha" in out and "1 other tool is still blocked" in err
+    assert (project / ".claude/skills/alpha/SKILL.md").read_text() == "alpha v1\n"
+    assert (project / ".claude/commands/ship.md").read_text() == "hand written\n"
+
+
+def test_cards_are_linked_under_an_existing_cards_heading(ast, project, source):
+    (project / "CLAUDE.md").write_text("# My project\n\n## Cards\n\n- [mine](cards/mine.md) — my own card\n\n## More\n")
+    ast(project, "source", "add", "../tools")
+    code, out, _ = ast(project, "add", "defaults")
+    assert code == 0 and "under its Cards heading" in out
+    assert (project / "CLAUDE.md").read_text() == (
+        "# My project\n\n## Cards\n\n@CARDS.md\n\n- [mine](cards/mine.md) — my own card\n\n## More\n"
+    )

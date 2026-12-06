@@ -244,9 +244,10 @@ def _empty_dir_inside(root: Path, path: Path) -> bool:
     return inside and path.is_dir() and not any(path.iterdir())
 
 
-def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
+def apply(plan: Plan, root: Path, lock: Lock, force: bool | set[str] = False):
     """Install, update and remove files to match the plan, then update the lock in memory.
 
+    `force` overwrites local changes: for every tool (True) or only for the tool ids given.
     Returns (actions, blocked): what was done as (verb, tool id) pairs, and what was left
     alone as (tool id, reason) pairs because it would overwrite local changes.
     """
@@ -268,11 +269,14 @@ def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
 class _Applier:
     """One run of `apply`: what it did, what it left alone, and the lock entries it keeps."""
 
-    def __init__(self, plan: Plan, root: Path, lock: Lock, force: bool):
+    def __init__(self, plan: Plan, root: Path, lock: Lock, force: bool | set[str]):
         self.plan, self.root, self.lock, self.force = plan, root, lock, force
         self.actions: list[tuple[str, str]] = []
         self.blocked: list[tuple[str, str]] = []
         self.tools: dict[str, dict] = {}
+
+    def forced(self, tool_id: str) -> bool:
+        return tool_id in self.force if isinstance(self.force, set) else self.force
 
     def check_paths(self) -> None:
         """Check every path before touching anything: the plan's come from source repos, the
@@ -288,7 +292,7 @@ class _Applier:
             wanted = self.plan.tools.get(tool_id)
             if wanted and wanted.dest == entry["dest"]:
                 continue
-            if installed_state(self.root, entry) == "modified" and not self.force:
+            if installed_state(self.root, entry) == "modified" and not self.forced(tool_id):
                 self.blocked.append((tool_id, f"not removed: {entry['dest']} has local changes"))
                 self.tools[tool_id] = entry
                 continue
@@ -313,7 +317,7 @@ class _Applier:
         if entry["tree"] == tree and state == "ok":
             self.tools[tool_id] = entry
             return None
-        if state == "modified" and not self.force:
+        if state == "modified" and not self.forced(tool_id):
             if entry["tree"] == tree:
                 self.actions.append(("modified", tool_id))
             else:
@@ -328,7 +332,7 @@ class _Applier:
         staged = src.repo.export(src.commit, tool.path, staging)
         content = tree_hash(staged)
         unmanaged_copy = not entry and os.path.lexists(dest)  # a file ast did not install
-        if unmanaged_copy and not self.force:
+        if unmanaged_copy and not self.forced(tool_id):
             if tree_hash(dest) != content:
                 self.blocked.append((tool_id, f"not installed: {tool.dest} exists and ast does not manage it"))
                 return
@@ -364,6 +368,19 @@ class _Applier:
                 triggers[src.name] = source_triggers([t for t in texts if t])
             entry["trigger"] = triggers[src.name].get(tool.name) or summary(self.root / entry["dest"])
         return Tool.from_id(tool_id).name, entry["dest"], entry.get("trigger") or summary(self.root / entry["dest"])
+
+
+def unmanaged_conflict(plan: Plan, root: Path, tool_id: str) -> bool:
+    """Would installing this tool meet a different file that ast did not install? An
+    identical copy is no conflict: `apply` adopts it."""
+    tool = plan.tools[tool_id]
+    check_inside(root, tool.dest, tool_id)
+    dest = root / tool.dest
+    if not os.path.lexists(dest):
+        return False
+    src = plan.sources[tool.source]
+    with tempfile.TemporaryDirectory(prefix="ast-") as tmp:
+        return tree_hash(src.repo.export(src.commit, tool.path, Path(tmp) / "tool")) != tree_hash(dest)
 
 
 def pending(plan: Plan, lock: Lock) -> list[tuple[str, str]]:

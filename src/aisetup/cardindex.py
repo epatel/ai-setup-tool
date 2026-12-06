@@ -21,6 +21,7 @@ SOURCE_INDEX_FILES = ("CARDS.md", "CLAUDE.md", "AGENTS.md")
 _INDEX_LINE = re.compile(
     r"^\s*[-*]\s*\[[^\]]*\]\((?:\./)?cards/([^)/]+)\.md\)\s*(?:—|–|--|-|:)\s*(\S.*?)\s*$", re.MULTILINE
 )
+_CARDS_HEADING = re.compile(r"^#{1,6}[ \t]+cards[ \t]*$", re.MULTILINE | re.IGNORECASE)
 _BLOCK = re.compile(re.escape("<!-- ast:cards:begin") + r".*?" + re.escape(END), re.DOTALL)
 
 _NEW_FILE = """\
@@ -78,17 +79,23 @@ def write_index(root: Path, cards: list[tuple[str, str, str]]) -> list[tuple[str
     if new is not None and new != old:
         write_atomic(path, new)
         done.append(("indexed", INDEX_FILE))
-    if not cards:
-        return done
+    return done + (_link_index(root) if cards else [])
 
+
+def _link_index(root: Path) -> list[tuple[str, str]]:
+    """Add one `@CARDS.md` line to CLAUDE.md (or AGENTS.md) unless one has it already."""
     hosts = [root / name for name in ("CLAUDE.md", "AGENTS.md") if (root / name).exists()]
     if any(IMPORT in host.read_text() for host in hosts):
-        return done
+        return []
+    with_heading = [host for host in hosts if _CARDS_HEADING.search(host.read_text())]
+    if with_heading:  # the project keeps its own cards section: link the index from there
+        host = with_heading[0]
+        write_atomic(host, _CARDS_HEADING.sub(lambda m: f"{m.group(0)}\n\n{IMPORT}", host.read_text(), count=1))
+        return [("linked", f"{host.name} (added {IMPORT} under its Cards heading)")]
     if hosts:
         host = hosts[0]
         write_atomic(host, host.read_text().rstrip("\n") + f"\n\n## Cards\n\n{IMPORT}\n")
     else:
         host = root / "CLAUDE.md"
         write_atomic(host, f"## Cards\n\n{IMPORT}\n")
-    done.append(("linked", f"{host.name} (added {IMPORT})"))
-    return done
+    return [("linked", f"{host.name} (added {IMPORT})")]

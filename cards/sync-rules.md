@@ -37,7 +37,9 @@ removal is **blocked** and the lock entry stays.
 After files are in place, `apply` rewrites the block between the `ast:cards` markers in
 `CARDS.md` from the locked cards, every run. Only that block is `ast`'s; the rest of the
 file is kept. When there are cards and neither `CLAUDE.md` nor `AGENTS.md` contains
-`@CARDS.md`, one import line is appended (once). With no cards left the block is emptied;
+`@CARDS.md`, one import line is added (once): under the first `Cards` heading (any level)
+if the file has one, so a project's hand-written cards section holds it, otherwise as a new
+`## Cards` section at the end. With no cards left the block is emptied;
 the file and the import stay, so the import never dangles.
 
 A card's `trigger` is refreshed from the source whenever the installed copy matches the
@@ -49,6 +51,13 @@ planned content, so a source can improve its index line without changing the car
   without `--force`.
 - A blocked tool keeps its old lock entry, so the next run sees the same situation. The
   command still applies everything else and exits 1.
+- `--force` on `add`, `rm`, `enable` or `disable` reaches only the tools named on the
+  command line (`args.named`, set by `cli.edit_tools`): `ast add X --force` never overwrites another edited
+  or unmanaged tool. Those commands also report blocks of other tools as one line
+  (`N other tools are still blocked`). `sync`, `update`, `use` and `select` force everything.
+- `ast status` marks a pending install as blocked when its destination holds a different
+  file that `ast` did not install (`engine.unmanaged_conflict` exports the tool to compare);
+  an identical copy is not blocked, because `apply` adopts it.
 - Removing a tool also removes parent directories it leaves empty, up to the project root.
 - Every destination, in the plan and in the lock, must be inside the project root. All of
   them are checked before anything is removed or written (`fsutil.check_inside`): the

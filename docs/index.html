@@ -235,7 +235,8 @@ a way out, and the command exits 1:</p>
 <span class="p">$ </span>ast add review-agentic-setup --force                                     <span class="c"># then decide</span></code></pre>
 <div class="note"><strong>Rule of thumb:</strong> look at the diff before you use <code>--force</code>. A
 blocked tool is either an older release that nobody edited, which is safe to replace, or
-it has local edits that someone wanted.</div>
+it has local edits that someone wanted. <code>ast add &lt;tool&gt; --force</code> overwrites only
+the tools you name, and <code>ast status</code> lists every tool that is still blocked.</div>
 
 <p>To make the files on disk match <code>ast.toml</code> and <code>ast.lock</code> again, for
 example after someone deleted a skill folder, run <code>ast sync</code>.</p>
@@ -336,7 +337,8 @@ decides from a one-line index entry. <code>ast</code> keeps that index for you:<
   <li>The installed cards are listed between the two marker comments. Text outside the
     markers is yours, and <code>ast</code> keeps it.</li>
   <li>The first time a card is installed, <code>CLAUDE.md</code> (or <code>AGENTS.md</code>)
-    gets one <code>@CARDS.md</code> line, so the index loads in every session.</li>
+    gets one <code>@CARDS.md</code> line, so the index loads in every session. If the file
+    already has a <code>Cards</code> heading, the line goes under it.</li>
   <li>The text after the dash comes from the source repo's own index line. Without one,
     <code>ast</code> uses the card's first paragraph.</li>
 </ul>

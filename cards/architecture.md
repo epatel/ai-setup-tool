@@ -37,8 +37,10 @@ Every project command that changes something follows the same shape:
 1. Load `ProjectConfig` and `Lock`.
 2. `build_plan(strict=False)` to get the catalog, then edit the config **in memory**.
 3. `cli.sync`: `build_plan` again (strict), `apply`, then save config and lock;
-   `report_sync` prints the result. Blocked lines go to stderr as `blocked    <tool>: <why>
-   (<way out>)`; `ast prompt` texts rely on that prefix.
+   `report_moves`, `report_actions` and `report_blocked` print the result. Blocked lines go
+   to stderr as `blocked    <tool>: <why> (<way out>)`; `ast prompt` texts rely on that
+   prefix. `edit_tools` stores the named tools in `args.named`: `--force` reaches only them,
+   and blocks of other tools become one summary line that does not start with `blocked`.
 
 Because saving is last, a command that fails leaves both files untouched.
 

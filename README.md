@@ -162,7 +162,8 @@ calls for it. The agent decides from an index line, so `ast` keeps that index fo
 - Installed cards are listed in `CARDS.md`, between two `ast:cards` marker comments. Text
   outside the markers is yours and is kept.
 - `CLAUDE.md` (or `AGENTS.md`) gets one `@CARDS.md` line the first time a card is installed,
-  so the index loads in every session. `ast` creates `CLAUDE.md` if the project has neither.
+  so the index loads in every session. It goes under the file's `Cards` heading if it has
+  one. `ast` creates `CLAUDE.md` if the project has neither.
 - The text after the dash comes from the source repo: a line
   `- [name](cards/name.md) — when to read it` in its `CARDS.md`, `CLAUDE.md` or `AGENTS.md`.
   Without such a line, `ast` uses the card's first paragraph.
@@ -172,7 +173,8 @@ calls for it. The agent decides from an index line, so `ast` keeps that index fo
 - Sources stay at their locked commit until `ast update`. Adding a tool never moves others.
 - `ast` never overwrites or deletes an installed tool you edited, or a file it did not
   install, unless you pass `--force`. Such tools are reported as `blocked` and the command
-  exits 1.
+  exits 1. With `add`, `rm`, `enable` and `disable`, `--force` reaches only the tools you
+  name.
 - A command that fails leaves `ast.toml` and `ast.lock` as they were.
 - Outside the tools it installs, `ast` changes two files: its own marked block in `CARDS.md`,
   and one `@CARDS.md` line appended to `CLAUDE.md` (or `AGENTS.md`) when cards are installed.

@@ -74,10 +74,13 @@ publish named sets of tools from one repo, and projects select a set and adjust 
           adopted cards (#3), rewrites prose about the older setup (#4), offers new skills
           and patterns when run on its own (#1), and keeps the record while a block is
           undecided (#10). Every checker command uses the project's Python (#9).
-    - [ ] 2. `ast` 0.3.1: `ast status` shows a blocked install as blocked, with the way out,
-          not "pending (run `ast sync`)" (#5); an `ast add` reports other tools' blocks
-          once, as a summary (#6); `@CARDS.md` goes into an existing `## Cards` section
-          instead of a new heading (#3).
+    - [x] 2. For `ast` 0.3.1 (done, not released): `ast status` marks a pending install
+          blocked when a different, unmanaged file is in the way, with `ast add <tool>
+          --force` as the way out; an identical copy is not blocked (#5). `add`, `rm`,
+          `enable` and `disable` report other tools' blocks as one line (#6), and their
+          `--force` reaches only the named tools: before, `ast add X --force`, which the
+          adopt prompt uses, also overwrote every other blocked tool. `@CARDS.md` goes
+          under an existing `Cards` heading (#3). 45 tests; health 9.55, all files healthy.
     - [ ] 3. `ast` 0.4.0: `ast diff <tool> [--ref R]`, and a blocked copy that matches an
           older source commit says so (#2); a set's tools from a project (`ast list --set S`)
           (#7); maybe `ast list --new` for adopt's offer (#1).
@@ -164,7 +167,7 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 42 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 45 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
 release v0.3.0 (2026-12-05). Since v0.1.0: lock paths outside the project are refused,
 state files are written atomically, tags deleted upstream are pruned from the repo cache,
