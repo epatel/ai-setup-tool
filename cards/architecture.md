@@ -41,7 +41,9 @@ Because saving is last, a command that fails leaves both files untouched.
 `build_plan` produces a `Plan`: the org commit and its parsed `ast-org.toml`, each `Source`
 pinned to a commit, the catalog of every tool those sources offer, and the wanted tools
 (set tools + `tools.add` − `tools.disable`) with their git tree ids. It reuses locked
-commits unless `refresh` says otherwise, so only `ast update` moves a source.
+commits unless `refresh` says otherwise, so only `ast update` moves a source. A `_Resolver`
+does the pinning (`org`, `source`, `_pin`; a locked commit applies while `_lock_matches`),
+with one cached `Repo` per URL; `_choose_tools` then fills origins, tools and missing.
 
 `apply` compares the plan with the lock and the files on disk, copies or removes files, and
 rewrites the lock in memory. One run is an `_Applier`, in this order: `check_paths` (every

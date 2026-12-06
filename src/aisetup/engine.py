@@ -73,17 +73,6 @@ class Plan:
     missing: list[str] = field(default_factory=list)  # wanted but not offered by any source
 
 
-def _pin(repo: Repo, spec: str, ref: str | None, locked: dict | None, refresh: bool):
-    """Use the locked commit while repo and ref are unchanged; otherwise resolve the ref."""
-    if locked and not refresh and locked.get("repo") == spec and locked.get("ref") == ref:
-        commit = locked["commit"]
-        if not repo.has_commit(commit):
-            repo.fetch()
-        if repo.has_commit(commit):
-            return commit, locked.get("label") or ref or "HEAD"
-    return repo.resolve(ref)
-
-
 def build_plan(
     cfg: ProjectConfig,
     lock: Lock,
@@ -94,48 +83,92 @@ def build_plan(
 ) -> Plan:
     """Resolve org, sources and tools. `refresh` re-resolves refs (all, or the named sources)."""
     plan = Plan()
-    repos: dict[str, Repo] = {}
+    pins = _Resolver(cfg, lock, refresh, offline)
+    if cfg.org:
+        pins.org(plan)
+    for name, entry in cfg.sources.items():
+        plan.sources[name] = pins.source(name, entry, "project")
+    for src in plan.sources.values():
+        for tool in discover(src.name, src.repo.files(src.commit)):
+            plan.catalog[tool.id] = tool
+    _choose_tools(cfg, plan)
+    if strict and plan.missing:
+        lines = [f"  {t} ({plan.origins[t]})" for t in plan.missing]
+        raise AstError(
+            "tools not found in their source:\n" + "\n".join(lines)
+            + "\nRemove them with `ast rm` / `ast disable`, or fix the source ref."
+        )  # fmt: skip
+    return plan
 
-    def source(name: str, entry: dict, origin: str) -> Source:
+
+class _Resolver:
+    """Pins the org repo and each source to a commit, with one cached Repo per URL."""
+
+    def __init__(self, cfg: ProjectConfig, lock: Lock, refresh: bool | set[str], offline: bool):
+        self.cfg, self.lock, self.refresh, self.offline = cfg, lock, refresh, offline
+        self.repos: dict[str, Repo] = {}
+
+    def org(self, plan: Plan) -> None:
+        """Read the org repo's ast-org.toml at its pinned commit, the selected set, and its sources."""
+        entry = self.cfg.org
         spec, ref = entry.get("repo"), entry.get("ref")
         if not spec:
-            raise AstError(f"source '{name}' has no repo")
-        if origin == "org" and is_local(spec):
-            raise AstError(f"org source '{name}': only '.' may be used as a local repo path")
-        url = normalize_repo(spec, cfg.root)
-        repo = repos.setdefault(url, Repo(url, offline))
-        fresh = refresh is True or (refresh is not False and name in refresh)
-        commit, label = _pin(repo, spec, ref, lock.sources.get(name), fresh)
-        return Source(name, spec, ref, commit, label, origin, repo)
-
-    org = cfg.org
-    if org:
-        spec, ref = org.get("repo"), org.get("ref")
-        if not spec:
             raise AstError("[org] has no repo")
-        url = normalize_repo(spec, cfg.root)
-        repo = repos.setdefault(url, Repo(url, offline))
-        commit, label = _pin(repo, spec, ref, lock.org, refresh is True)
+        repo = self._repo(spec)
+        commit, label = self._pin(repo, entry, self.lock.org, None)
         text = repo.read(commit, ORG_FILE)
         if text is None:
             raise AstError(f"{spec} has no {ORG_FILE} at {label}; it is not an ast org repo")
         plan.org_config = OrgConfig.loads(text, f"{spec}:{ORG_FILE}")
         plan.org = {"repo": spec, "ref": ref, "commit": commit, "label": label}
-        if org.get("set"):
-            plan.org["set"] = org["set"]
-            plan.set_tools = resolve_set(plan.org_config.sets, org["set"])
-        for name, entry in plan.org_config.sources.items():
-            if entry.get("repo") == ".":  # tools kept in the org repo itself
+        if entry.get("set"):
+            plan.org["set"] = entry["set"]
+            plan.set_tools = resolve_set(plan.org_config.sets, entry["set"])
+        for name, src in plan.org_config.sources.items():
+            if src.get("repo") == ".":  # tools kept in the org repo itself
                 plan.sources[name] = Source(name, ".", ref, commit, label, "org", repo)
             else:
-                plan.sources[name] = source(name, entry, "org")
-    for name, entry in cfg.sources.items():
-        plan.sources[name] = source(name, entry, "project")
+                plan.sources[name] = self.source(name, src, "org")
 
-    for src in plan.sources.values():
-        for tool in discover(src.name, src.repo.files(src.commit)):
-            plan.catalog[tool.id] = tool
+    def source(self, name: str, entry: dict, origin: str) -> Source:
+        spec, ref = entry.get("repo"), entry.get("ref")
+        if not spec:
+            raise AstError(f"source '{name}' has no repo")
+        if origin == "org" and is_local(spec):
+            raise AstError(f"org source '{name}': only '.' may be used as a local repo path")
+        repo = self._repo(spec)
+        commit, label = self._pin(repo, entry, self.lock.sources.get(name), name)
+        return Source(name, spec, ref, commit, label, origin, repo)
 
+    def _repo(self, spec: str) -> Repo:
+        url = normalize_repo(spec, self.cfg.root)
+        return self.repos.setdefault(url, Repo(url, self.offline))
+
+    def _fresh(self, name: str | None) -> bool:
+        """Re-resolve this ref? All refs move on a full refresh; the org (name None) only then."""
+        if self.refresh is True:
+            return True
+        return name is not None and self.refresh is not False and name in self.refresh
+
+    def _pin(self, repo: Repo, entry: dict, locked: dict | None, name: str | None) -> tuple[str, str]:
+        """Use the locked commit while repo and ref are unchanged; otherwise resolve the ref."""
+        spec, ref = entry.get("repo"), entry.get("ref")
+        if not self._fresh(name) and _lock_matches(locked, spec, ref):
+            commit = locked["commit"]
+            if not repo.has_commit(commit):
+                repo.fetch()
+            if repo.has_commit(commit):
+                return commit, locked.get("label") or ref or "HEAD"
+        return repo.resolve(ref)
+
+
+def _lock_matches(locked: dict | None, spec: str, ref: str | None) -> bool:
+    """The lock entry was made for this repo and ref, so its commit still applies."""
+    return bool(locked) and locked.get("repo") == spec and locked.get("ref") == ref
+
+
+def _choose_tools(cfg: ProjectConfig, plan: Plan) -> None:
+    """Fill plan.origins (set tools, then added ones), and plan.tools / trees / missing."""
     for tool_id, set_name in plan.set_tools.items():
         plan.origins[tool_id] = f"set:{set_name}"
     for tool_id in cfg.added:
@@ -155,13 +188,6 @@ def build_plan(
         src = plan.sources[tool.source]
         plan.tools[tool_id] = tool
         plan.trees[tool_id] = src.repo.tree_id(src.commit, tool.path)
-    if strict and plan.missing:
-        lines = [f"  {t} ({plan.origins[t]})" for t in plan.missing]
-        raise AstError(
-            "tools not found in their source:\n" + "\n".join(lines)
-            + "\nRemove them with `ast rm` / `ast disable`, or fix the source ref."
-        )  # fmt: skip
-    return plan
 
 
 def tree_hash(path: Path) -> str:
@@ -182,10 +208,15 @@ def tree_hash(path: Path) -> str:
     else:
         for p in sorted(path.rglob("*")):
             rel = p.relative_to(path)
-            if _IGNORED.intersection(rel.parts) or (p.is_dir() and not p.is_symlink()):
+            if _skipped(p, rel):
                 continue
             add(p, rel.as_posix())
     return "sha256:" + digest.hexdigest()
+
+
+def _skipped(p: Path, rel: Path) -> bool:
+    """Directories count only through their files; run-time litter never counts."""
+    return bool(_IGNORED.intersection(rel.parts)) or (p.is_dir() and not p.is_symlink())
 
 
 def installed_state(root: Path, entry: dict) -> str:
@@ -202,9 +233,15 @@ def _remove(root: Path, dest: Path) -> None:
     elif os.path.lexists(dest):
         dest.unlink()
     parent = dest.parent
-    while parent != root and root in parent.parents and parent.is_dir() and not any(parent.iterdir()):
+    while _empty_dir_inside(root, parent):
         parent.rmdir()
         parent = parent.parent
+
+
+def _empty_dir_inside(root: Path, path: Path) -> bool:
+    """An empty directory below the project root (never the root itself)."""
+    inside = path != root and root in path.parents
+    return inside and path.is_dir() and not any(path.iterdir())
 
 
 def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
@@ -217,8 +254,8 @@ def apply(plan: Plan, root: Path, lock: Lock, force: bool = False):
     run.check_paths()
     run.remove_unwanted()
     with tempfile.TemporaryDirectory(prefix="ast-") as tmp:
-        for number, (tool_id, tool) in enumerate(plan.tools.items()):
-            run.install(tool_id, tool, Path(tmp) / str(number))
+        for number, tool in enumerate(plan.tools.values()):
+            run.install(tool, Path(tmp) / str(number))
     run.actions += run.index_cards()
     lock.org = plan.org
     lock.sources = {
@@ -258,20 +295,20 @@ class _Applier:
             _remove(self.root, self.root / entry["dest"])
             self.actions.append(("removed", tool_id))
 
-    def install(self, tool_id: str, tool: Tool, staging: Path) -> None:
+    def install(self, tool: Tool, staging: Path) -> None:
         """Install, update, restore or adopt one tool of the plan, or leave it as it is."""
-        entry = self.lock.tools.get(tool_id)
+        entry = self.lock.tools.get(tool.id)
         if entry and entry["dest"] != tool.dest:
-            if tool_id in self.tools:  # removal of the old location was blocked
+            if tool.id in self.tools:  # removal of the old location was blocked
                 return
             entry = None
-        verb = self._change_for(tool_id, tool, entry) if entry else "installed"
+        verb = self._change_for(tool, entry) if entry else "installed"
         if verb:
-            self._place(tool_id, tool, entry, verb, staging)
+            self._place(tool, entry, verb, staging)
 
-    def _change_for(self, tool_id: str, tool: Tool, entry: dict) -> str | None:
+    def _change_for(self, tool: Tool, entry: dict) -> str | None:
         """For an installed tool: 'updated' or 'restored', or None to keep it (recorded here)."""
-        tree = self.plan.trees[tool_id]
+        tool_id, tree = tool.id, self.plan.trees[tool.id]
         state = installed_state(self.root, entry)
         if entry["tree"] == tree and state == "ok":
             self.tools[tool_id] = entry
@@ -285,9 +322,9 @@ class _Applier:
             return None
         return "updated" if entry["tree"] != tree else "restored"
 
-    def _place(self, tool_id: str, tool: Tool, entry: dict | None, verb: str, staging: Path) -> None:
+    def _place(self, tool: Tool, entry: dict | None, verb: str, staging: Path) -> None:
         """Export the tool from its source and move it into place; adopt an identical copy."""
-        src, dest = self.plan.sources[tool.source], self.root / tool.dest
+        tool_id, src, dest = tool.id, self.plan.sources[tool.source], self.root / tool.dest
         staged = src.repo.export(src.commit, tool.path, staging)
         content = tree_hash(staged)
         unmanaged_copy = not entry and os.path.lexists(dest)  # a file ast did not install
