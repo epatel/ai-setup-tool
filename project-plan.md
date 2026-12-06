@@ -203,7 +203,13 @@ now cover skills like /setup does. Its `default` set now leaves only what /setup
 the cards heading, `ast diff` and `ast select --show` in v0.4.0 (`setup-ast` installs and
 requires it); checker, code-health card and `/setup-ast` as text/plain in `ai-setup` and
 on the server. Open for the user: a structured `declined` key, and pinning an `ast-repo`
-tag.
+tag. A third agent run of `setup-ast` (fresh path, `ai-work-display`, a new project with
+no commits, ast 0.4.0, set `python-service`) passed on 2026-12-06. Its feedback is fixed
+in site version 2026-12-06.2 and `ast-repo`: the code-health card explains how hooks
+treat new files, keeps aihealth out of runtime requirements, and says what needs a
+second approval; Known Stack writes no cards without Context Cards; Standing Defaults
+fixes gaps in code the session wrote; the setup's Makefile and declined steps are
+numbered, and "declined" means recommended-and-not-confirmed or turned down.
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
