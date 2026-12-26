@@ -189,3 +189,32 @@ def test_a_project_can_see_what_a_set_holds_before_selecting_it(ast, project, or
     assert "default:" in ast(project, "select", "--show")[1]
     code, _, err = ast(project, "select", "nope", "--show")
     assert code == 2 and "unknown set 'nope'" in err
+
+
+def test_update_announces_new_prompts_and_tools_that_it_does_not_install(ast, project, org):
+    commit(org, {"prompts/old.md": "# Old\n"})
+    ast(project, "use", "../org", "--set", "default")
+    commit(
+        org,
+        {
+            "prompts/lifecycle.md": "# Lifecycle\n",
+            "prompts/setup.md": "Steps for a built-in prompt.\n",
+            "cards/lifecycle.md": "# Lifecycle\n",
+            "cards/extra.md": "# Extra\n",
+        },
+    )
+    code, out, _ = ast(project, "update")
+    assert code == 0 and "up to date" in out
+    assert "new in org, not applied: lifecycle (`ast prompt <name>`)" in out
+    assert "new in org, not installed: card/extra (`ast add <tool>`)" in out
+    assert not (project / "cards").exists()
+    assert "new in" not in ast(project, "update")[1]  # said once, when the source moves
+
+
+def test_update_does_not_announce_a_new_tool_that_the_set_installs(ast, project, org):
+    ast(project, "use", "../org", "--set", "default")
+    commit(org, {"cards/rules.md": "# Rules\n\nOur rules.\n"})
+    ast(org, "add", "org:card/rules", "--set", "default")
+    commit(org, {})
+    _, out, _ = ast(project, "update")
+    assert "installed  org:card/rules" in out and "new in" not in out

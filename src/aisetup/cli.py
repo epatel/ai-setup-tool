@@ -74,6 +74,8 @@ def sync(cfg: ProjectConfig, lock: Lock, args, refresh: bool | set[str] = False)
     lock.save()
     report_moves(plan, before)
     report_actions(actions, blocked)
+    if refresh:
+        report_new(plan, before, {*lock.tools, *(tool_id for tool_id, _ in blocked)})
     report_blocked(blocked, named)
     return 1 if blocked else 0
 
@@ -85,6 +87,24 @@ def report_moves(plan: Plan, before: dict) -> None:
         if old and old != src.commit:
             was = f"{old_label} ({old[:7]})" if old_label else old[:7]
             print(f"{src.name}: {was} -> {src.label} ({src.commit[:7]})")
+
+
+def report_new(plan: Plan, before: dict, known: set[str]) -> None:
+    """Print what each moved source offers now and did not before, and this project does not
+    have. A tool with a prompt of the same name is left out: the prompt installs it."""
+    for src in plan.sources.values():
+        old, _ = before.get(src.name, (None, None))
+        if not old or old == src.commit or not src.repo.has_commit(old):
+            continue
+        was, now = src.repo.files(old), src.repo.files(src.commit)
+        prompts = source_prompt_names(now) - source_prompt_names(was)
+        had = {t.id for t in discover(src.name, was)}
+        tools = [t for t in discover(src.name, now) if t.id not in had | known and t.name not in prompts]
+        if prompts:
+            print(f"new in {src.name}, not applied: {', '.join(sorted(prompts))} (`ast prompt <name>`)")
+        if tools:
+            names = ", ".join(f"{t.kind}/{t.name}" for t in tools)
+            print(f"new in {src.name}, not installed: {names} (`ast add <tool>`)")
 
 
 def report_actions(actions: list, blocked: list) -> None:
@@ -741,6 +761,11 @@ def prompt_name(file: str) -> str | None:
         return None
     name = file[len(PROMPT_DIR) : -3]
     return name if name and "/" not in name else None
+
+
+def source_prompt_names(files: list[str]) -> set[str]:
+    """The prompts among a source repo's files that `ast prompt <name>` prints as its own."""
+    return {name for f in files if (name := prompt_name(f)) and name not in BUILTIN}
 
 
 def org_steps(name: str, args, offered: dict) -> str | None:

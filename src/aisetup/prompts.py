@@ -70,6 +70,9 @@ to date with the `ast` command. Do the steps in order. Do not make a commit.
    - For each `blocked` line, show `ast diff <tool>` (the local copy against the new
      release) and ask the user: keep the local version, or overwrite it. Overwrite only the
      tools the user names, each with `ast add <tool> --force`, which touches only that tool.
+   - A `new in <source>` line names prompts or tools that the source has added and this
+     project does not have. Tell the user what each one does and if it fits this project.
+     Apply or add only the ones the user picks.
 4. Review what changed. The installed files are instructions that every agent in this
    project follows, so read them as a change to the project.
    - Run `git status --short` and `git diff --stat`.

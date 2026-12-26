@@ -173,6 +173,8 @@ calls for it. The agent decides from an index line, so `ast` keeps that index fo
 ## Safety rules
 
 - Sources stay at their locked commit until `ast update`. Adding a tool never moves others.
+- `ast update` installs only what your set and `tools.add` name. If a source has added other
+  tools or prompts, it names them once, on a `new in <source>` line.
 - `ast` never overwrites or deletes an installed tool you edited, or a file it did not
   install, unless you pass `--force`. Such tools are reported as `blocked` and the command
   exits 1. With `add`, `rm`, `enable` and `disable`, `--force` reaches only the tools you

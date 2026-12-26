@@ -45,6 +45,9 @@ every machine. Tests use `file://` URLs for this.
 
 A project never edits the org's sets. Org changes reach a project only on `ast update`,
 because the org commit is locked; `ast status` previews them as install/update/remove.
+A tool or prompt that no set of the project names is opt-in: `ast update` only announces it
+(`cli.report_new`), by comparing the source's files at the old and new commit. So it is said
+once, when the source moves. A tool with a new prompt of the same name shows as the prompt.
 
 `ast list --tree` (`cli.set_tree`) prints the sets by inheritance, with each set's own
 `tools` as `+` and `exclude` as `-`. A set with two parents appears under both. In a
