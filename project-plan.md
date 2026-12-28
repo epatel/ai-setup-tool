@@ -17,13 +17,14 @@ publish named sets of tools from one repo, and projects select a set and adjust 
 - [x] M3 — This repo uses `ast` for its own skills and the ai.memention.net/setup patterns.
 - [x] M4 — Publish: MIT license, release v0.1.0 tagged, install from GitHub verified.
   v0.2.0–v0.3.0 released 2026-12-05 and v0.4.0 on 2026-12-06 with `make release`; installs
-  pin the release tag.
+  pin the release tag. v0.5.0 released 2026-12-26.
 - [ ] M5 — Replace the ai.memention.net/setup process with `ast` + `epatel/ast-repo`. An
       agent is still started by a URL; the page tells it to install `ast` and follow
       `ast prompt setup epatel/ast-repo`.
   - [ ] M5.1 — Bootstrap page (ADOPT.md style): check for `ast`, install with consent,
         run the setup prompt. Live as a trial at ai.memention.net/setup-ast (source
-        `site/setup-ast` in `../ai-setup`), installing and requiring `ast` v0.4.0 (since 2026-12-06). Tried end
+        `site/setup-ast` in `../ai-setup`), installing `ast` v0.5.0 (since 2026-12-28) and
+        requiring 0.4.0 or newer. Tried end
         to end on `tiiny-models` (adopt path) and `model-modifier` (fresh path).
   - [x] M5.2 — `ast-repo`'s `default` set leaves what /setup leaves: review-agentic-setup,
         the agent-setup card, the agent-docs checker script + command. Pattern cards are in
@@ -184,9 +185,10 @@ publish named sets of tools from one repo, and projects select a set and adjust 
   source-level exclude in `ast` for now.
 
 ## Current state / handoff
-All commands of M1 and M2 work and are covered by 47 tests (`make check`: ruff lint, format
+All commands of M1 and M2 work and are covered by 49 tests (`make check`: ruff lint, format
 check, pytest against temporary local git repos; CI on Python 3.11–3.13 and macOS). Latest
-release v0.4.0 (2026-12-06). Since v0.1.0: lock paths outside the project are refused,
+release v0.5.0 (2026-12-26): `ast update` announces new prompts and tools of a moved source
+that it does not install. Since v0.1.0: lock paths outside the project are refused,
 state files are written atomically, tags deleted upstream are pruned from the repo cache,
 and messages name the way out (old → new tag on update, how to clear a blocked change,
 plain-word TOML and git errors). `make try` builds a throwaway tool repo, org repo and
@@ -194,14 +196,14 @@ project to try `ast` by hand. A guide with examples is live at
 epatel.github.io/ai-setup-tool (`docs/index.html`). This repo's skills come from `epatel/agent-skills`
 (v2026.12.06, including `dx-boost`) and `epatel/project-setup` at `latest-tag`. The DX
 audit and its cycles are in `DX-LOG.md`; the backlog is empty. M5 is in progress: steps 2
-to 4 are done, step 1 is live as a trial (pinned to v0.4.0), and `ast-repo`'s setup steps
+to 4 are done, step 1 is live as a trial (installs v0.5.0), and `ast-repo`'s setup steps
 now cover skills like /setup does. Its `default` set now leaves only what /setup leaves.
 `steely` is the first real project on `ast`, switched by hand from a /setup run. Agents following `setup-ast` moved `tiiny-models` (adopt) and set up `model-modifier`
 (fresh); both passed. M5.8 is done. Paused there: switch /setup (the last step of M5.7). M5.6 is live: `setup-ast` moves /setup projects to
 `ast` with `ast prompt adopt epatel/ast-repo`. M5.9 (feedback from moving
 `presentation-builder`) is done: adopt prompt fixes in `ast-repo`; blocked tools,
-the cards heading, `ast diff` and `ast select --show` in v0.4.0 (`setup-ast` installs and
-requires it); checker, code-health card and `/setup-ast` as text/plain in `ai-setup` and
+the cards heading, `ast diff` and `ast select --show` in v0.4.0 (the minimum that
+`setup-ast` requires); checker, code-health card and `/setup-ast` as text/plain in `ai-setup` and
 on the server. Open for the user: a structured `declined` key, and pinning an `ast-repo`
 tag. A third agent run of `setup-ast` (fresh path, `ai-work-display`, a new project with
 no commits, ast 0.4.0, set `python-service`) passed on 2026-12-06. Its feedback is fixed
@@ -209,7 +211,9 @@ in site version 2026-12-06.2 and `ast-repo`: the code-health card explains how h
 treat new files, keeps aihealth out of runtime requirements, and says what needs a
 second approval; Known Stack writes no cards without Context Cards; Standing Defaults
 fixes gaps in code the session wrote; the setup's Makefile and declined steps are
-numbered, and "declined" means recommended-and-not-confirmed or turned down.
+numbered, and "declined" means recommended-and-not-confirmed or turned down. `ast-repo` offers two
+new opt-in patterns, API Contracts (2026-12-24) and Project Lifecycle (2026-12-25, revised
+2026-12-26). Project Lifecycle has not been tried on a real project yet.
 
 ## Open questions
 - Publish to PyPI? The name `ai-setup-tool` is unchecked. Today it installs from GitHub.
